@@ -122,6 +122,12 @@ export const commands = {
     __TAURI_INVOKE<string | null>('get_dns_config_content'),
   validateDnsConfig: () =>
     __TAURI_INVOKE<ValidationOutcome>('validate_dns_config'),
+  /**  EasyTier outbounds of the active runtime, with their per-profile host TUN switch. */
+  getEasytierOutbounds: () =>
+    __TAURI_INVOKE<EasytierOutbound[]>('get_easytier_outbounds'),
+  /**  Flip one outbound's host TUN switch; applies the regenerated config before persisting. */
+  setEasytierTun: (outbound: string, enabled: boolean) =>
+    __TAURI_INVOKE<null>('set_easytier_tun', { outbound, enabled }),
   getClashLogs: () => __TAURI_INVOKE<string[]>('get_clash_logs'),
   /**  获取Verge配置 */
   getVergeConfig: () => __TAURI_INVOKE<IVerge_Serialize>('get_verge_config'),
@@ -406,6 +412,12 @@ export type DownloadEvent =
     }
   | { event: 'Finished' }
 
+export type EasytierOutbound = {
+  name: string
+  tun: boolean
+  tun_routes: string[]
+}
+
 /**  Operation associated with a pending failure. */
 export type FailedOperation =
   | 'systemProxyEnable'
@@ -487,6 +499,10 @@ export type IVerge_Deserialize = {
   /**  Initial DNS override preference for profiles without a saved setting. */
   enable_dns_settings?: boolean | null
   profile_dns_settings?: { [key in string]: ProfileDnsSettings_Deserialize }
+  /**  Local host-effect switches per profile (EasyTier outbound TUN, keyed by outbound name). */
+  profile_easytier_settings?: {
+    [key in string]: ProfileEasytierSettings_Deserialize
+  }
   use_default_bypass?: boolean | null
   system_proxy_bypass?: string | null
   proxy_guard_duration?: number | null
@@ -577,6 +593,10 @@ export type IVerge_Serialize = {
   /**  Initial DNS override preference for profiles without a saved setting. */
   enable_dns_settings: boolean | null
   profile_dns_settings?: { [key in string]: ProfileDnsSettings_Serialize }
+  /**  Local host-effect switches per profile (EasyTier outbound TUN, keyed by outbound name). */
+  profile_easytier_settings?: {
+    [key in string]: ProfileEasytierSettings_Serialize
+  }
   use_default_bypass: boolean | null
   system_proxy_bypass: string | null
   proxy_guard_duration: number | null
@@ -1038,6 +1058,20 @@ export type ProfileDnsSettings_Deserialize = {
 export type ProfileDnsSettings_Serialize = {
   enabled: boolean
   confirmation?: string | null
+}
+
+export type ProfileEasytierSettings =
+  | ProfileEasytierSettings_Serialize
+  | ProfileEasytierSettings_Deserialize
+
+export type ProfileEasytierSettings_Deserialize = {
+  /**  Outbound name -> host TUN enabled. Absent outbound = false. */
+  tun?: { [key in string]: boolean }
+}
+
+export type ProfileEasytierSettings_Serialize = {
+  /**  Outbound name -> host TUN enabled. Absent outbound = false. */
+  tun?: { [key in string]: boolean }
 }
 
 export type ProfilePatch = ProfilePatch_Serialize | ProfilePatch_Deserialize

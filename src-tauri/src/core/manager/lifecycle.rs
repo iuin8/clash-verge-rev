@@ -410,10 +410,12 @@ impl CoreManager {
             // Settling on Sidecar is what makes the verdict final, so ask only once it is recorded.
             // Elevation alone carries TUN on Sidecar; a Sidecar that cannot must write it off.
             let prepared = async {
-                let tun_enabled = Config::verge().await.latest_arc().enable_tun_mode.unwrap_or(false);
+                let verge = Config::verge().await.latest_arc();
+                let tun_requested = verge.enable_tun_mode.unwrap_or(false) || verge.easytier_tun_requested();
+                drop(verge);
                 if crate::core::runstate::RUN_STATE
                     .state()
-                    .tun_should_be_disabled(tun_enabled)
+                    .tun_should_be_disabled(tun_requested)
                 {
                     tracing::Span::current().record("tun_disabled", true);
                     Config::disable_tun_and_persist().await?;
@@ -480,10 +482,12 @@ impl CoreManager {
             },
             || async {
                 // Must be asked after the uninstall: until then the Service still makes TUN capable.
-                let tun_enabled = Config::verge().await.latest_arc().enable_tun_mode.unwrap_or(false);
+                let verge = Config::verge().await.latest_arc();
+                let tun_requested = verge.enable_tun_mode.unwrap_or(false) || verge.easytier_tun_requested();
+                drop(verge);
                 if crate::core::runstate::RUN_STATE
                     .state()
-                    .tun_should_be_disabled(tun_enabled)
+                    .tun_should_be_disabled(tun_requested)
                 {
                     Config::disable_tun_and_persist().await?;
                 }

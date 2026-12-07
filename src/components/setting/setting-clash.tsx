@@ -20,6 +20,7 @@ import { ClashCoreViewer } from './mods/clash-core-viewer'
 import { ClashPortViewer } from './mods/clash-port-viewer'
 import { ControllerViewer } from './mods/controller-viewer'
 import { DnsViewer } from './mods/dns-viewer'
+import { EasytierViewer } from './mods/easytier-viewer'
 import { HeaderConfiguration } from './mods/external-controller-cors'
 import { GuardState } from './mods/guard-state'
 import { NetworkInterfaceViewer } from './mods/network-interface-viewer'
@@ -66,6 +67,7 @@ const SettingClash = ({ onError }: Props) => {
   const coreRef = useRef<DialogRef>(null)
   const networkRef = useRef<DialogRef>(null)
   const dnsRef = useRef<DialogRef>(null)
+  const easytierRef = useRef<DialogRef>(null)
   const corsRef = useRef<DialogRef>(null)
   const tunnelRef = useRef<DialogRef>(null)
 
@@ -130,6 +132,7 @@ const SettingClash = ({ onError }: Props) => {
       <ClashCoreViewer ref={coreRef} />
       <NetworkInterfaceViewer ref={networkRef} />
       <DnsViewer ref={dnsRef} />
+      <EasytierViewer ref={easytierRef} />
       <BaseDialog
         open={dnsConfirmation !== null}
         title={t('settings.modals.dns.protection.title')}
@@ -202,6 +205,17 @@ const SettingClash = ({ onError }: Props) => {
           onChange={(_, checked) => handleDnsToggle(checked)}
         />
       </SettingItem>
+
+      <SettingItem
+        label={t('settings.sections.clash.form.fields.easytierTun')}
+        extra={
+          <TooltipIcon
+            title={t('settings.sections.clash.form.tooltips.easytierTun')}
+            sx={{ opacity: '0.7' }}
+          />
+        }
+        onClick={() => easytierRef.current?.open()}
+      />
 
       <SettingItem label={t('settings.sections.clash.form.fields.ipv6')}>
         <GuardState

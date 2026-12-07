@@ -241,6 +241,14 @@ export async function getDnsConfigContent() {
   return commands.getDnsConfigContent()
 }
 
+export async function getEasytierOutbounds() {
+  return commands.getEasytierOutbounds()
+}
+
+export async function setEasytierTun(outbound: string, enabled: boolean) {
+  return commands.setEasytierTun(outbound, enabled)
+}
+
 export async function saveDnsConfig(dnsConfig: Record<string, unknown>) {
   return commands.saveDnsConfig(dnsConfig as Record<string, JsonValue>)
 }

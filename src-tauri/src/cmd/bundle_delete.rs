@@ -230,7 +230,7 @@ async fn delete_profile_with_bundle(index: String) -> CmdResult {
         if let Err(error) = crate::config::bundle::remove_artifacts().await {
             logging!(warn, Type::Cmd, "failed to remove bundle artifacts: {error:#}");
         }
-        if let Err(error) = crate::config::bundle::clear_dns_state().await {
+        if let Err(error) = crate::config::bundle::clear_profile_settings().await {
             logging!(warn, Type::Cmd, "failed to clear bundle DNS settings: {error:#}");
         }
     }

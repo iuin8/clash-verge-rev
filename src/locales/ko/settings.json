@@ -102,6 +102,7 @@
         "fields": {
           "allowLan": "LAN 허용",
           "dnsOverwrite": "DNS 덮어쓰기",
+          "easytierTun": "EasyTier TUN",
           "ipv6": "IPv6",
           "unifiedDelay": "지연 통합",
           "logLevel": "로그 레벨",
@@ -138,6 +139,7 @@
         },
         "tooltips": {
           "networkInterface": "네트워크 인터페이스",
+          "easytierTun": "Control per outbound whether EasyTier creates a host TUN device on this machine (needs the system service or admin rights); the subscription no longer hardcodes it",
           "unifiedDelay": "지연 통합을 켜면, 서로 다른 유형의 노드에서 연결 핸드셰이크 등으로 발생하는 지연 차이를 제거하기 위해 두 번의 지연 테스트를 수행합니다",
           "logLevel": "이 매개변수는 로그 디렉터리 Service 폴더의 커널 로그 파일에만 적용됩니다",
           "openUwpTool": "Windows 8 이후 UWP 앱(예: Microsoft Store)은 로컬 호스트 네트워크 서비스에 직접 접근이 제한됩니다. 이 도구로 해당 제한을 우회할 수 있습니다"
@@ -276,6 +278,15 @@
     }
   },
   "modals": {
+    "easytier": {
+      "title": "EasyTier TUN",
+      "description": "These switches decide only whether this machine creates a host TUN device for the matching EasyTier outbound. The subscription carries overlay topology only, so updating it never overrides these choices.",
+      "switchLabel": "{{name}} TUN",
+      "switchHint": "Create a host TUN (this machine, this profile only)",
+      "tunUnavailable": "TUN needs the system service or admin rights and is unavailable right now.",
+      "empty": "The active profile has no EasyTier outbounds.",
+      "scope": "Settings are stored per profile (a bundle uses its bundle uid); system-wide capture stays under TUN Mode / System Proxy on the home page."
+    },
     "clashPort": {
       "title": "포트 설정",
       "fields": {

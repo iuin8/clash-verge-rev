@@ -2,6 +2,7 @@ mod clash;
 #[allow(clippy::module_inception)]
 mod config;
 pub(crate) mod dns;
+pub(crate) mod easytier;
 mod encrypt;
 mod mixed_port;
 mod port;

@@ -102,6 +102,7 @@
         "fields": {
           "allowLan": "區域網路連線",
           "dnsOverwrite": "DNS 覆寫",
+          "easytierTun": "EasyTier TUN",
           "ipv6": "IPv6",
           "unifiedDelay": "統一延遲",
           "logLevel": "日誌等級",
@@ -138,6 +139,7 @@
         },
         "tooltips": {
           "networkInterface": "網路介面",
+          "easytierTun": "Control per outbound whether EasyTier creates a host TUN device on this machine (needs the system service or admin rights); the subscription no longer hardcodes it",
           "unifiedDelay": "開啟統一延遲時，會進行兩次延遲測試，以消除連線握手等帶來的不同類型節點的延遲差異",
           "logLevel": "僅對日誌目錄 Service 資料夾下的內核日誌檔案生效",
           "openUwpTool": "Windows 8 開始限制 UWP 應用程式（如Microsoft Store）直接存取本機主機的網路服務，使用此工具可繞過該限制"
@@ -276,6 +278,15 @@
     }
   },
   "modals": {
+    "easytier": {
+      "title": "EasyTier TUN",
+      "description": "These switches decide only whether this machine creates a host TUN device for the matching EasyTier outbound. The subscription carries overlay topology only, so updating it never overrides these choices.",
+      "switchLabel": "{{name}} TUN",
+      "switchHint": "Create a host TUN (this machine, this profile only)",
+      "tunUnavailable": "TUN needs the system service or admin rights and is unavailable right now.",
+      "empty": "The active profile has no EasyTier outbounds.",
+      "scope": "Settings are stored per profile (a bundle uses its bundle uid); system-wide capture stays under TUN Mode / System Proxy on the home page."
+    },
     "clashPort": {
       "title": "連接埠設定",
       "fields": {

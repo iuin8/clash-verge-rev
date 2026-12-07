@@ -96,6 +96,11 @@ pub struct IVerge {
     #[specta(type = std::collections::BTreeMap<std::string::String, super::dns::ProfileDnsSettings>)]
     pub profile_dns_settings: std::collections::BTreeMap<String, super::dns::ProfileDnsSettings>,
 
+    /// Local host-effect switches per profile (EasyTier outbound TUN, keyed by outbound name).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    #[specta(type = std::collections::BTreeMap<std::string::String, super::easytier::ProfileEasytierSettings>)]
+    pub profile_easytier_settings: std::collections::BTreeMap<String, super::easytier::ProfileEasytierSettings>,
+
     pub use_default_bypass: Option<bool>,
     #[specta(type = Option<std::string::String>)]
     pub system_proxy_bypass: Option<String>,

@@ -102,6 +102,7 @@
         "fields": {
           "allowLan": "Разрешить доступ из локальной сети",
           "dnsOverwrite": "Переопределение настроек DNS",
+          "easytierTun": "EasyTier TUN",
           "ipv6": "IPv6",
           "unifiedDelay": "Точная задержка",
           "logLevel": "Уровень логов",
@@ -138,6 +139,7 @@
         },
         "tooltips": {
           "networkInterface": "Сетевой интерфейс",
+          "easytierTun": "Control per outbound whether EasyTier creates a host TUN device on this machine (needs the system service or admin rights); the subscription no longer hardcodes it",
           "unifiedDelay": "Когда точная задержка включена, выполняются два теста задержки, чтобы устранить различия между разными типами узлов, вызванные подтверждением соединения и другими факторами",
           "logLevel": "Это влияет только на файлы журнала ядра в служебном файле в каталоге логов.",
           "openUwpTool": "С Windows 8 приложения UWP (такие как Microsoft Store) ограничены в прямом доступе к сетевым службам локального хоста, и этот инструмент позволяет обойти это ограничение"
@@ -276,6 +278,15 @@
     }
   },
   "modals": {
+    "easytier": {
+      "title": "EasyTier TUN",
+      "description": "These switches decide only whether this machine creates a host TUN device for the matching EasyTier outbound. The subscription carries overlay topology only, so updating it never overrides these choices.",
+      "switchLabel": "{{name}} TUN",
+      "switchHint": "Create a host TUN (this machine, this profile only)",
+      "tunUnavailable": "TUN needs the system service or admin rights and is unavailable right now.",
+      "empty": "The active profile has no EasyTier outbounds.",
+      "scope": "Settings are stored per profile (a bundle uses its bundle uid); system-wide capture stays under TUN Mode / System Proxy on the home page."
+    },
     "clashPort": {
       "title": "Настройка порта",
       "fields": {

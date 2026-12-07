@@ -6,11 +6,12 @@ use clash_verge_logging::{Type, logging};
 use tokio::fs;
 
 use super::{
-    BUNDLE_UID, IProfiles, TeardownOutcome, clear_dns_state, generated_path, meta_path, multi_merge, remove_artifacts,
+    BUNDLE_UID, IProfiles, TeardownOutcome, clear_profile_settings, generated_path, meta_path, multi_merge,
+    remove_artifacts,
 };
 
 /// What an orphaned bundle item (missing from profiles) still needs cleaned up.
-/// DNS state is orphaned even when no artifacts remain.
+/// Per-profile settings are orphaned even when no artifacts remain.
 pub const fn plan_orphan_cleanup(item_exists: bool, has_artifacts: bool) -> (bool, bool) {
     let orphaned = !item_exists;
     (orphaned && has_artifacts, orphaned)
@@ -21,25 +22,25 @@ pub async fn cleanup_orphans(profiles: &IProfiles) -> Result<bool> {
     let has_generated = fs::try_exists(generated_path()?).await.unwrap_or(false);
     let has_artifacts = has_meta || has_generated;
     let item_exists = profiles.get_item(BUNDLE_UID).is_ok();
-    let (remove_needed, clear_dns_needed) = plan_orphan_cleanup(item_exists, has_artifacts);
-    if !remove_needed && !clear_dns_needed {
+    let (remove_needed, clear_settings_needed) = plan_orphan_cleanup(item_exists, has_artifacts);
+    if !remove_needed && !clear_settings_needed {
         return Ok(false);
     }
 
-    // DNS state is cleared even when artifact removal fails or there are no
-    // artifacts left: a stale bundle-main DNS override is orphaned too.
+    // Per-profile settings are cleared even when artifact removal fails or there are
+    // no artifacts left: stale bundle-main overrides are orphaned too.
     let removal = if remove_needed {
         remove_artifacts().await
     } else {
         Ok(())
     };
-    let dns_removed = match clear_dns_state().await {
+    let settings_removed = match clear_profile_settings().await {
         Ok(removed) => removed,
         Err(error) => {
             logging!(
                 warn,
                 Type::Config,
-                "failed to clear orphaned bundle DNS settings: {error:#}"
+                "failed to clear orphaned bundle profile settings: {error:#}"
             );
             false
         }
@@ -54,7 +55,7 @@ pub async fn cleanup_orphans(profiles: &IProfiles) -> Result<bool> {
         );
     }
     removal?;
-    Ok(remove_needed || dns_removed)
+    Ok(remove_needed || settings_removed)
 }
 
 /// Remove the bundle item plus generated file and metadata, leaving members
@@ -76,8 +77,8 @@ pub async fn teardown(profiles: &Draft<IProfiles>) -> Result<TeardownOutcome> {
         plan.cleanup().await;
     }
     let removal = remove_artifacts().await;
-    if let Err(error) = clear_dns_state().await {
-        logging!(warn, Type::Config, "failed to clear bundle DNS settings: {error:#}");
+    if let Err(error) = clear_profile_settings().await {
+        logging!(warn, Type::Config, "failed to clear bundle profile settings: {error:#}");
     }
     removal?;
     multi_merge::publish_conflicts(Vec::new());

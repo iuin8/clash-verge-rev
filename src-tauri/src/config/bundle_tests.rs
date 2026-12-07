@@ -261,8 +261,9 @@ fn invalid_generated_output_is_never_written() {
 }
 
 #[test]
-fn teardown_clears_only_the_bundle_dns_override() {
+fn teardown_clears_only_the_bundle_profile_settings() {
     use crate::config::dns::ProfileDnsSettings;
+    use crate::config::easytier::ProfileEasytierSettings;
 
     let mut verge = crate::config::IVerge::default();
     verge
@@ -271,11 +272,19 @@ fn teardown_clears_only_the_bundle_dns_override() {
     verge
         .profile_dns_settings
         .insert("other".into(), ProfileDnsSettings::default());
+    let mut easytier = ProfileEasytierSettings::default();
+    easytier.tun.insert("et-fa".into(), true);
+    verge.profile_easytier_settings.insert(BUNDLE_UID.into(), easytier);
+    verge
+        .profile_easytier_settings
+        .insert("other".into(), ProfileEasytierSettings::default());
 
-    assert!(remove_dns_settings(&mut verge));
+    assert!(remove_profile_settings(&mut verge));
     assert!(!verge.profile_dns_settings.contains_key(BUNDLE_UID));
     assert!(verge.profile_dns_settings.contains_key("other"));
-    assert!(!remove_dns_settings(&mut verge), "clearing is idempotent");
+    assert!(!verge.profile_easytier_settings.contains_key(BUNDLE_UID));
+    assert!(verge.profile_easytier_settings.contains_key("other"));
+    assert!(!remove_profile_settings(&mut verge), "clearing is idempotent");
 }
 
 #[test]

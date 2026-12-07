@@ -542,16 +542,21 @@ pub fn plan_prune(meta: &BundleMeta, deleted: &str) -> PrunePlan {
     }
 }
 
-/// Drop the bundle's per-profile DNS override when the bundle disappears.
-pub fn remove_dns_settings(verge: &mut crate::config::IVerge) -> bool {
-    verge.profile_dns_settings.remove(BUNDLE_UID).is_some()
+/// Drop the bundle's per-profile settings when the bundle disappears.
+///
+/// Settings are keyed by profile uid; an orphaned `bundle-main` entry would silently
+/// apply to a future bundle with the same uid.
+pub fn remove_profile_settings(verge: &mut crate::config::IVerge) -> bool {
+    let dns = verge.profile_dns_settings.remove(BUNDLE_UID).is_some();
+    let easytier = verge.profile_easytier_settings.remove(BUNDLE_UID).is_some();
+    dns || easytier
 }
 
-pub async fn clear_dns_state() -> Result<bool> {
+pub async fn clear_profile_settings() -> Result<bool> {
     let verge = crate::config::Config::verge().await;
     let removed = verge
         .with_data_modify(|mut candidate| async move {
-            let removed = remove_dns_settings(&mut candidate);
+            let removed = remove_profile_settings(&mut candidate);
             Ok((candidate, removed))
         })
         .await?;

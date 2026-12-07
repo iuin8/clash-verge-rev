@@ -90,6 +90,8 @@ impl Config {
         let verge = Self::verge().await;
         verge.edit_draft(|draft| {
             draft.enable_tun_mode = Some(false);
+            // A host TUN for an EasyTier outbound cannot work without the same capability.
+            draft.clear_easytier_tun_settings();
         });
         verge.apply();
         verge.data_arc().save_file().await?;

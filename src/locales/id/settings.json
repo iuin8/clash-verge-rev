@@ -102,6 +102,7 @@
         "fields": {
           "allowLan": "Izinkan LAN",
           "dnsOverwrite": "DNS Overwrite",
+          "easytierTun": "EasyTier TUN",
           "ipv6": "IPv6",
           "unifiedDelay": "Keterlambatan Terpadu",
           "logLevel": "Tingkat Log",
@@ -138,6 +139,7 @@
         },
         "tooltips": {
           "networkInterface": "Antarmuka Jaringan",
+          "easytierTun": "Control per outbound whether EasyTier creates a host TUN device on this machine (needs the system service or admin rights); the subscription no longer hardcodes it",
           "unifiedDelay": "Saat keterlambatan terpadu diaktifkan, dua tes keterlambatan akan dilakukan untuk menghilangkan perbedaan keterlambatan antara berbagai jenis node yang disebabkan oleh jabat tangan koneksi, dll.",
           "logLevel": "Ini hanya berlaku untuk file log kernel di folder layanan di direktori log.",
           "openUwpTool": "Sejak Windows 8, aplikasi UWP (seperti Microsoft Store) dibatasi dari mengakses layanan jaringan host lokal secara langsung, dan alat ini dapat digunakan untuk melewati pembatasan ini"
@@ -276,6 +278,15 @@
     }
   },
   "modals": {
+    "easytier": {
+      "title": "EasyTier TUN",
+      "description": "These switches decide only whether this machine creates a host TUN device for the matching EasyTier outbound. The subscription carries overlay topology only, so updating it never overrides these choices.",
+      "switchLabel": "{{name}} TUN",
+      "switchHint": "Create a host TUN (this machine, this profile only)",
+      "tunUnavailable": "TUN needs the system service or admin rights and is unavailable right now.",
+      "empty": "The active profile has no EasyTier outbounds.",
+      "scope": "Settings are stored per profile (a bundle uses its bundle uid); system-wide capture stays under TUN Mode / System Proxy on the home page."
+    },
     "clashPort": {
       "title": "Konfigurasi Port",
       "fields": {

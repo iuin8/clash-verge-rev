@@ -102,6 +102,7 @@
         "fields": {
           "allowLan": "局域网连接",
           "dnsOverwrite": "DNS 覆写",
+          "easytierTun": "EasyTier 虚拟网卡",
           "ipv6": "IPv6",
           "unifiedDelay": "统一延迟",
           "logLevel": "日志等级",
@@ -138,6 +139,7 @@
         },
         "tooltips": {
           "networkInterface": "网络接口",
+          "easytierTun": "按本机、按出站控制 EasyTier 是否创建宿主 TUN（需要系统服务或管理员权限）；订阅不再写死该行为",
           "unifiedDelay": "开启统一延迟时，会进行两次延迟测试，以消除连接握手等带来的不同类型节点的延迟差异",
           "logLevel": "仅对日志目录 Service 文件夹下的内核日志文件生效",
           "openUwpTool": "Windows 8 开始限制 UWP 应用（如微软商店）直接访问本地主机的网络服务，使用此工具可绕过该限制"
@@ -276,6 +278,15 @@
     }
   },
   "modals": {
+    "easytier": {
+      "title": "EasyTier 虚拟网卡",
+      "description": "这些开关只决定本机是否为对应的 EasyTier 出站创建宿主 TUN 设备。订阅只提供覆盖网络拓扑，更新不会覆盖这里的选择。",
+      "switchLabel": "{{name}} 虚拟网卡",
+      "switchHint": "创建宿主 TUN（仅本机、仅当前订阅）",
+      "tunUnavailable": "TUN 需要系统服务或管理员权限，当前不可用。",
+      "empty": "当前订阅没有 EasyTier 出站。",
+      "scope": "设置按订阅分别保存（组合订阅使用其 uid）；系统级接管仍由首页的 TUN 模式 / 系统代理控制。"
+    },
     "clashPort": {
       "title": "端口设置",
       "fields": {

@@ -102,6 +102,7 @@
         "fields": {
           "allowLan": "Netzwerkverbindung im lokalen Netzwerk zulassen",
           "dnsOverwrite": "DNS-Überschreibung",
+          "easytierTun": "EasyTier TUN",
           "ipv6": "IPv6",
           "unifiedDelay": "Einheitliche Latenz",
           "logLevel": "Protokolliergrad",
@@ -138,6 +139,7 @@
         },
         "tooltips": {
           "networkInterface": "Netzwerkschnittstelle",
+          "easytierTun": "Control per outbound whether EasyTier creates a host TUN device on this machine (needs the system service or admin rights); the subscription no longer hardcodes it",
           "unifiedDelay": "Wenn die einheitliche Latenz aktiviert ist, werden zwei Latenztests durchgeführt, um die Latenzunterschiede zwischen verschiedenen Knotentypen aufgrund von Verbindungsaufbau und anderen Faktoren zu eliminieren.",
           "logLevel": "Dies wirkt sich nur auf die Kernprotokolldateien im Verzeichnis Service im Protokollverzeichnis aus.",
           "openUwpTool": "Ab Windows 8 wird die direkte Netzwerkverbindung von UWP-Anwendungen (z. B. Microsoft Store) zu lokalen Hosts eingeschränkt. Mit diesem Tool können Sie diese Einschränkung umgehen."
@@ -276,6 +278,15 @@
     }
   },
   "modals": {
+    "easytier": {
+      "title": "EasyTier TUN",
+      "description": "These switches decide only whether this machine creates a host TUN device for the matching EasyTier outbound. The subscription carries overlay topology only, so updating it never overrides these choices.",
+      "switchLabel": "{{name}} TUN",
+      "switchHint": "Create a host TUN (this machine, this profile only)",
+      "tunUnavailable": "TUN needs the system service or admin rights and is unavailable right now.",
+      "empty": "The active profile has no EasyTier outbounds.",
+      "scope": "Settings are stored per profile (a bundle uses its bundle uid); system-wide capture stays under TUN Mode / System Proxy on the home page."
+    },
     "clashPort": {
       "title": "Port-Konfiguration",
       "fields": {

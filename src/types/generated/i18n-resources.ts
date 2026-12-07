@@ -1327,6 +1327,15 @@ export interface TranslationResources {
             hosts: string
           }
         }
+        easytier: {
+          description: string
+          empty: string
+          scope: string
+          switchHint: string
+          switchLabel: string
+          title: string
+          tunUnavailable: string
+        }
         hotkey: {
           functions: {
             direct: string
@@ -1511,6 +1520,7 @@ export interface TranslationResources {
               allowLan: string
               clashCore: string
               dnsOverwrite: string
+              easytierTun: string
               external: string
               ipv6: string
               logLevel: string
@@ -1554,6 +1564,7 @@ export interface TranslationResources {
               }
             }
             tooltips: {
+              easytierTun: string
               logLevel: string
               networkInterface: string
               openUwpTool: string

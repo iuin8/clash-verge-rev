@@ -8,7 +8,7 @@ use clash_verge_logging::{Type, logging};
 use scopeguard::defer;
 
 use crate::{
-    config::{Config, IVerge},
+    config::Config,
     core::{handle::Handle, manager::RunningMode, runstate::RUN_STATE},
 };
 
@@ -21,8 +21,10 @@ static DISABLING_TUN: AtomicBool = AtomicBool::new(false);
 pub async fn reconcile_startup_tun_availability() {
     // Read fresh state after prior config writes complete.
     let _config_write = Config::lock_config_write().await;
-    let tun_enabled = Config::verge().await.data_arc().enable_tun_mode.unwrap_or(false);
-    if !RUN_STATE.state().startup_tun_should_be_disabled(tun_enabled) {
+    let verge = Config::verge().await.data_arc();
+    let tun_requested = verge.enable_tun_mode.unwrap_or(false) || verge.easytier_tun_requested();
+    drop(verge);
+    if !RUN_STATE.state().startup_tun_should_be_disabled(tun_requested) {
         return;
     }
 
@@ -54,8 +56,10 @@ pub async fn reconcile_tun_availability() {
     }
 
     // Legacy writers may still hold an uncommitted draft.
-    let tun_enabled = Config::verge().await.data_arc().enable_tun_mode.unwrap_or(false);
-    if !state.tun_should_be_disabled(tun_enabled) {
+    let verge = Config::verge().await.data_arc();
+    let tun_requested = verge.enable_tun_mode.unwrap_or(false) || verge.easytier_tun_requested();
+    drop(verge);
+    if !state.tun_should_be_disabled(tun_requested) {
         return;
     }
 
@@ -70,13 +74,9 @@ pub async fn reconcile_tun_availability() {
         Type::Core,
         "TUN mode cannot work in the current run state; turning it off"
     );
-    let patch = IVerge {
-        enable_tun_mode: Some(false),
-        ..IVerge::default()
-    };
 
     // Skip recursive reconciliation for this internal patch.
-    match super::apply_verge_patch_locked(&config_write, &patch, false).await {
+    match super::disable_tun_and_clear_easytier_locked(&config_write).await {
         Ok(()) => Handle::notice(NoticeStatus::TunModeAutoDisabled, ""),
         Err(error) => {
             logging!(error, Type::Core, "failed to turn TUN mode off: {error:#}");

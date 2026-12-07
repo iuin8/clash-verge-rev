@@ -19,7 +19,11 @@ use std::sync::Arc;
 use tokio::sync::MutexGuard;
 
 pub(super) enum Patch<'a> {
-    Verge { patch: &'a IVerge, persist: bool },
+    Verge {
+        patch: &'a IVerge,
+        persist: bool,
+        clear_easytier_tun: bool,
+    },
     Clash(&'a Mapping),
 }
 
@@ -126,7 +130,16 @@ pub(super) async fn apply(config_write: &MutexGuard<'_, ()>, patch: Patch<'_>, e
         Patch::Clash(_) => &empty,
     };
     match &patch {
-        Patch::Verge { patch, .. } => verge.edit_draft(|draft| draft.patch_config(patch)),
+        Patch::Verge {
+            patch,
+            clear_easytier_tun,
+            ..
+        } => verge.edit_draft(|draft| {
+            draft.patch_config(patch);
+            if *clear_easytier_tun {
+                draft.clear_easytier_tun_settings();
+            }
+        }),
         Patch::Clash(patch) => clash.edit_draft(|draft| draft.patch_config(patch)),
     }
     let result: Result<()> = async {

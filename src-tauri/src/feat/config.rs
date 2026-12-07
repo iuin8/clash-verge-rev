@@ -43,8 +43,28 @@ pub(super) async fn apply_verge_patch_locked(
         super::executor::Patch::Verge {
             patch,
             persist: !not_save_file,
+            clear_easytier_tun: false,
         },
         super::effects::verge_effects(patch),
+    )
+    .await
+}
+
+/// Turn TUN off because the current run state cannot support it, forgetting the
+/// per-outbound EasyTier TUN switches in the same committed patch.
+pub(super) async fn disable_tun_and_clear_easytier_locked(config_write: &MutexGuard<'_, ()>) -> Result<()> {
+    let patch = IVerge {
+        enable_tun_mode: Some(false),
+        ..IVerge::default()
+    };
+    super::executor::apply(
+        config_write,
+        super::executor::Patch::Verge {
+            patch: &patch,
+            persist: true,
+            clear_easytier_tun: true,
+        },
+        super::effects::verge_effects(&patch),
     )
     .await
 }

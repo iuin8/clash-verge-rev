@@ -1,6 +1,7 @@
 use crate::core::notify::NoticeStatus;
 mod bundle_chain;
 mod chain;
+mod easytier;
 pub mod field;
 mod merge;
 pub mod multi_merge;
@@ -10,6 +11,7 @@ mod tun;
 
 use self::{
     chain::{AsyncChainItemFrom as _, ChainItem, ChainType},
+    easytier::use_easytier_tun,
     field::{use_keys, use_lowercase_owned, use_sort},
     merge::use_merge,
     script::use_script,
@@ -43,6 +45,7 @@ struct ConfigValues {
     http_enabled: bool,
     enable_dns_settings: bool,
     dns_override_confirmation: Option<String>,
+    easytier_tun: std::collections::BTreeMap<std::string::String, bool>,
     enable_external_controller: bool,
     #[cfg(not(target_os = "windows"))]
     redir_enabled: bool,
@@ -129,6 +132,17 @@ async fn get_config_values(profile_uid: &str) -> ConfigValues {
     let enable_external_controller = enable_external_controller.unwrap_or(false);
     let dns_settings = verge_arc.dns_settings_for(profile_uid);
     let dns_override_confirmation = dns_settings.confirmation;
+    let easytier_tun = verge_arc
+        .profile_easytier_settings
+        .get(profile_uid)
+        .map(|settings| {
+            settings
+                .tun
+                .iter()
+                .map(|(outbound, enabled)| (outbound.as_str().into(), *enabled))
+                .collect()
+        })
+        .unwrap_or_default();
 
     let (clash_core, enable_tun, enable_builtin, socks_enabled, http_enabled, enable_dns_settings) = (
         Some(verge_arc.get_valid_clash_core()),
@@ -157,6 +171,7 @@ async fn get_config_values(profile_uid: &str) -> ConfigValues {
         http_enabled,
         enable_dns_settings,
         dns_override_confirmation,
+        easytier_tun,
         enable_external_controller,
         #[cfg(not(target_os = "windows"))]
         redir_enabled,
@@ -844,6 +859,7 @@ pub async fn enhance(
         http_enabled,
         enable_dns_settings,
         dns_override_confirmation,
+        easytier_tun,
         enable_external_controller,
         #[cfg(not(target_os = "windows"))]
         redir_enabled,
@@ -916,6 +932,7 @@ pub async fn enhance(
     .await;
     notify_discarded_keys(authoritative.overridden(&authoritative, &authoritative.current(&config)));
     let config = authoritative.enforce(config);
+    let config = use_easytier_tun(config, &easytier_tun);
     let config = ensure_lan_bind_address(config);
 
     let config = cleanup_proxy_groups(config);
