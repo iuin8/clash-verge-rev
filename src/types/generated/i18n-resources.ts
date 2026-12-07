@@ -1330,6 +1330,9 @@ export interface TranslationResources {
         easytier: {
           description: string
           empty: string
+          followsDefault: string
+          master: string
+          masterHint: string
           scope: string
           switchHint: string
           switchLabel: string

@@ -60,6 +60,7 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             cmd::get_dns_config_content,
             cmd::validate_dns_config,
             cmd::get_easytier_outbounds,
+            cmd::set_easytier_override,
             cmd::set_easytier_tun,
             cmd::get_clash_logs,
             cmd::get_verge_config,

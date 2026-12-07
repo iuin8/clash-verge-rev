@@ -139,7 +139,7 @@
         },
         "tooltips": {
           "networkInterface": "Network Interface",
-          "easytierTun": "Control per outbound whether EasyTier creates a host TUN device on this machine (needs the system service or admin rights); the subscription no longer hardcodes it",
+          "easytierTun": "Follows TUN mode by default (only exit-side EasyTier outbounds create a host TUN); a master switch enables per-outbound overrides. Needs the system service or admin rights",
           "unifiedDelay": "When unified delay is turned on, two delay tests will be performed to eliminate the delay differences between different types of nodes caused by connection handshakes, etc",
           "logLevel": "This parameter is valid only for kernel log files in the log directory Service folder",
           "openUwpTool": "Since Windows 8, UWP apps (such as Microsoft Store) are restricted from directly accessing local host network services, and this tool can be used to bypass this restriction"
@@ -280,7 +280,10 @@
   "modals": {
     "easytier": {
       "title": "EasyTier TUN",
-      "description": "These switches decide only whether this machine creates a host TUN device for the matching EasyTier outbound. The subscription carries overlay topology only, so updating it never overrides these choices.",
+      "description": "By default this follows the home page TUN mode: while it is on, only exit-side EasyTier outbounds (enable-exit-node) create a host TUN, and entry-side outbounds never do. Turn on the master switch below to override each outbound. The subscription carries overlay topology only, so updating it never overrides local choices.",
+      "master": "Control EasyTier TUN separately",
+      "masterHint": "Off: follow TUN mode. On: override per outbound; unlisted outbounds are off",
+      "followsDefault": "Follows TUN mode",
       "switchLabel": "{{name}} TUN",
       "switchHint": "Create a host TUN (this machine, this profile only)",
       "tunUnavailable": "TUN needs the system service or admin rights and is unavailable right now.",

@@ -6,32 +6,37 @@ import { useTranslation } from 'react-i18next'
 import { BaseDialog, type DialogRef, Switch } from '@/components/base'
 import { useSystemState } from '@/hooks/use-system-state'
 import { useVerge } from '@/hooks/use-verge'
-import { getEasytierOutbounds, setEasytierTun } from '@/services/cmds'
+import {
+  getEasytierOutbounds,
+  setEasytierOverride,
+  setEasytierTun,
+} from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
 
-type EasytierOutbound = Awaited<ReturnType<typeof getEasytierOutbounds>>[number]
+type EasytierView = Awaited<ReturnType<typeof getEasytierOutbounds>>
 
 /**
- * Per-profile host TUN switches for EasyTier outbounds.
+ * Advanced EasyTier host TUN switches.
  *
- * The subscription carries overlay topology only; whether an outbound creates a
- * host TUN device needs the Service/root and is therefore a local decision.
+ * By default the switch follows the home page TUN mode: exit-side outbounds create a
+ * host TUN while TUN mode is on, entry-side outbounds never do. The master switch
+ * replaces that default with explicit per-outbound values for this profile.
  */
 export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
   const { t } = useTranslation()
-  const { verge, mutateVerge } = useVerge()
+  const { mutateVerge } = useVerge()
   const { isTunModeAvailable } = useSystemState()
 
   const [open, setOpen] = useState(false)
-  const [outbounds, setOutbounds] = useState<EasytierOutbound[]>([])
+  const [view, setView] = useState<EasytierView | null>(null)
   const [loading, setLoading] = useState(false)
   const [updating, setUpdating] = useState<string | null>(null)
 
   const load = async () => {
     setLoading(true)
     try {
-      setOutbounds(await getEasytierOutbounds())
+      setView(await getEasytierOutbounds())
     } catch (err: any) {
       showNotice.error(err)
     } finally {
@@ -47,19 +52,18 @@ export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
     close: () => setOpen(false),
   }))
 
-  const handleToggle = async (outbound: EasytierOutbound) => {
-    const enabled = !outbound.tun
-    setUpdating(outbound.name)
+  const afterWrite = async () => {
+    await load()
+    mutateVerge()
+  }
+
+  const toggleOverride = async (enabled: boolean) => {
+    setUpdating('override')
     try {
-      await mutate(() => setEasytierTun(outbound.name, enabled), {
-        id: `set-easytier-tun-${outbound.name}`,
+      await mutate(() => setEasytierOverride(enabled), {
+        id: 'set-easytier-override',
       })
-      setOutbounds((current) =>
-        current.map((item) =>
-          item.name === outbound.name ? { ...item, tun: enabled } : item,
-        ),
-      )
-      mutateVerge()
+      await afterWrite()
     } catch {
       // mutate already surfaced the failure; the switch keeps its previous value.
     } finally {
@@ -67,18 +71,25 @@ export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
     }
   }
 
-  const globalContext = [
-    `${t('settings.sections.system.toggles.tunMode')}: ${
-      verge?.enable_tun_mode
-        ? t('shared.statuses.enabled')
-        : t('shared.statuses.disabled')
-    }`,
-    `${t('settings.sections.system.toggles.systemProxy')}: ${
-      verge?.enable_system_proxy
-        ? t('shared.statuses.enabled')
-        : t('shared.statuses.disabled')
-    }`,
-  ].join(' · ')
+  const toggleOutbound = async (name: string, enabled: boolean) => {
+    setUpdating(name)
+    try {
+      await mutate(() => setEasytierTun(name, enabled), {
+        id: `set-easytier-tun-${name}`,
+      })
+      await afterWrite()
+    } catch {
+      // mutate already surfaced the failure; the switch keeps its previous value.
+    } finally {
+      setUpdating(null)
+    }
+  }
+
+  const overrideEnabled = view?.override_enabled ?? false
+  const outbounds = view?.outbounds ?? []
+  const tunModeState = view?.tun_enabled
+    ? t('shared.statuses.enabled')
+    : t('shared.statuses.disabled')
 
   return (
     <BaseDialog
@@ -99,7 +110,7 @@ export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
         color="text.secondary"
         sx={{ display: 'block', mt: 1 }}
       >
-        {globalContext}
+        {t('settings.sections.system.toggles.tunMode')}: {tunModeState}
       </Typography>
 
       {!isTunModeAvailable && (
@@ -108,6 +119,24 @@ export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
         </Typography>
       )}
 
+      <ListItem disableGutters sx={{ mt: 1 }}>
+        <ListItemText
+          primary={t('settings.modals.easytier.master')}
+          secondary={t('settings.modals.easytier.masterHint')}
+        />
+        <Switch
+          edge="end"
+          checked={overrideEnabled}
+          disabled={loading || updating === 'override'}
+          slotProps={{
+            input: {
+              'aria-label': t('settings.modals.easytier.master'),
+            },
+          }}
+          onChange={() => void toggleOverride(!overrideEnabled)}
+        />
+      </ListItem>
+
       {!loading && outbounds.length === 0 && (
         <Typography variant="body2" sx={{ mt: 2 }}>
           {t('settings.modals.easytier.empty')}
@@ -115,27 +144,44 @@ export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
       )}
 
       <List dense disablePadding>
-        {outbounds.map((outbound) => (
-          <ListItem key={outbound.name} disableGutters>
-            <ListItemText
-              primary={outbound.name}
-              secondary={t('settings.modals.easytier.switchHint')}
-            />
-            <Switch
-              edge="end"
-              checked={outbound.tun}
-              disabled={!isTunModeAvailable || updating === outbound.name}
-              slotProps={{
-                input: {
-                  'aria-label': t('settings.modals.easytier.switchLabel', {
-                    name: outbound.name,
-                  }),
-                },
-              }}
-              onChange={() => void handleToggle(outbound)}
-            />
-          </ListItem>
-        ))}
+        {outbounds.map((outbound) => {
+          const checked = overrideEnabled ? outbound.tun : outbound.default_tun
+          return (
+            <ListItem
+              key={outbound.name}
+              disableGutters
+              sx={{ opacity: overrideEnabled ? 1 : 0.6 }}
+            >
+              <ListItemText
+                primary={outbound.name}
+                secondary={
+                  overrideEnabled
+                    ? t('settings.modals.easytier.switchHint')
+                    : t('settings.modals.easytier.followsDefault')
+                }
+              />
+              <Switch
+                edge="end"
+                checked={checked}
+                disabled={
+                  !overrideEnabled ||
+                  !isTunModeAvailable ||
+                  updating === outbound.name
+                }
+                slotProps={{
+                  input: {
+                    'aria-label': t('settings.modals.easytier.switchLabel', {
+                      name: outbound.name,
+                    }),
+                  },
+                }}
+                onChange={() =>
+                  void toggleOutbound(outbound.name, !outbound.tun)
+                }
+              />
+            </ListItem>
+          )
+        })}
       </List>
 
       <Box sx={{ mt: 1 }}>

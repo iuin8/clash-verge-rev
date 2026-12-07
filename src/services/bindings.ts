@@ -122,10 +122,13 @@ export const commands = {
     __TAURI_INVOKE<string | null>('get_dns_config_content'),
   validateDnsConfig: () =>
     __TAURI_INVOKE<ValidationOutcome>('validate_dns_config'),
-  /**  EasyTier outbounds of the active runtime, with their per-profile host TUN switch. */
+  /**  EasyTier outbounds of the active profile, the global TUN context and the master switch. */
   getEasytierOutbounds: () =>
-    __TAURI_INVOKE<EasytierOutbound[]>('get_easytier_outbounds'),
-  /**  Flip one outbound's host TUN switch; applies the regenerated config before persisting. */
+    __TAURI_INVOKE<EasytierView>('get_easytier_outbounds'),
+  /**  Turn the per-profile per-outbound override on or off (default off). */
+  setEasytierOverride: (enabled: boolean) =>
+    __TAURI_INVOKE<null>('set_easytier_override', { enabled }),
+  /**  Flip one outbound's host TUN switch; requires the profile's override master switch. */
   setEasytierTun: (outbound: string, enabled: boolean) =>
     __TAURI_INVOKE<null>('set_easytier_tun', { outbound, enabled }),
   getClashLogs: () => __TAURI_INVOKE<string[]>('get_clash_logs'),
@@ -414,8 +417,17 @@ export type DownloadEvent =
 
 export type EasytierOutbound = {
   name: string
+  /**  Switch generation uses right now. */
   tun: boolean
-  tun_routes: string[]
+  /**  Switch the default rule (global TUN + exit-side role) would use. */
+  default_tun: boolean
+}
+
+export type EasytierView = {
+  override_enabled: boolean
+  /**  Global TUN switch, read-only context for the dialog. */
+  tun_enabled: boolean
+  outbounds: EasytierOutbound[]
 }
 
 /**  Operation associated with a pending failure. */
@@ -1065,12 +1077,16 @@ export type ProfileEasytierSettings =
   | ProfileEasytierSettings_Deserialize
 
 export type ProfileEasytierSettings_Deserialize = {
-  /**  Outbound name -> host TUN enabled. Absent outbound = false. */
+  /**  When false (default), the global TUN switch and the outbound role decide. */
+  override_enabled?: boolean
+  /**  Outbound name -> host TUN enabled. Only read while `override_enabled` is true. */
   tun?: { [key in string]: boolean }
 }
 
 export type ProfileEasytierSettings_Serialize = {
-  /**  Outbound name -> host TUN enabled. Absent outbound = false. */
+  /**  When false (default), the global TUN switch and the outbound role decide. */
+  override_enabled?: boolean
+  /**  Outbound name -> host TUN enabled. Only read while `override_enabled` is true. */
   tun?: { [key in string]: boolean }
 }
 

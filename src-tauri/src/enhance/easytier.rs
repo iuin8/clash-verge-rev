@@ -1,23 +1,26 @@
 //! Fork: local authority over EasyTier host TUN switches.
 //!
 //! A profile (or a merge/script item) may still carry `tun` on a `type: easytier`
-//! outbound. The generated runtime must not trust it: the switch is per-machine local
-//! state stored in Verge settings, and is injected here after every profile/global
-//! item has been applied.
+//! outbound. The generated runtime must not trust it: the switch is local state, derived
+//! from the global TUN switch and the outbound role unless the profile enables the
+//! per-outbound override. Injection happens after every profile/global item.
 
 use clash_verge_logging::Type;
 use serde_yaml_ng::{Mapping, Value};
-use std::collections::BTreeMap;
 
+use crate::config::easytier::EasyTierTunSettings;
 use clash_verge_logging::logging;
 
 const EASYTIER_OUTBOUND_TYPE: &str = "easytier";
 
-/// Overwrite `tun` on every EasyTier outbound with the local setting (default off).
+/// Overwrite `tun` on every EasyTier outbound.
 ///
-/// The key is always written explicitly so downstream readers cannot mistake an
-/// absent key for an unmanaged value.
-pub(super) fn use_easytier_tun(mut config: Mapping, settings: &BTreeMap<std::string::String, bool>) -> Mapping {
+/// Default: while the global TUN switch is on, an outbound that offers itself as an exit
+/// node (`enable-exit-node: true`) creates a host TUN; entry-side outbounds do not. The
+/// profile's master switch replaces that default with its explicit per-outbound values.
+/// The key is always written explicitly so downstream readers cannot mistake an absent
+/// key for an unmanaged value.
+pub(super) fn use_easytier_tun(mut config: Mapping, enable_tun: bool, settings: &EasyTierTunSettings) -> Mapping {
     let Some(Value::Sequence(proxies)) = config.get_mut("proxies") else {
         return config;
     };
@@ -29,14 +32,20 @@ pub(super) fn use_easytier_tun(mut config: Mapping, settings: &BTreeMap<std::str
             continue;
         }
         let name = proxy.get("name").and_then(Value::as_str).unwrap_or_default();
-        let enabled = settings.get(name).copied().unwrap_or(false);
+        let exit_side = proxy.get("enable-exit-node").and_then(Value::as_bool) == Some(true);
+        let default_tun = enable_tun && exit_side;
+        let enabled = if settings.override_enabled {
+            settings.tun.get(name).copied().unwrap_or(false)
+        } else {
+            default_tun
+        };
         if let Some(declared) = proxy.get("tun").and_then(Value::as_bool)
             && declared != enabled
         {
             logging!(
                 warn,
                 Type::Config,
-                "easytier outbound '{name}': profile tun={declared} is ignored; the local per-profile switch is authoritative"
+                "easytier outbound '{name}': profile tun={declared} is ignored; local TUN settings are authoritative"
             );
         }
         proxy.insert("tun".into(), Value::Bool(enabled));
@@ -54,6 +63,7 @@ pub(super) fn use_easytier_tun(mut config: Mapping, settings: &BTreeMap<std::str
 #[allow(clippy::expect_used, reason = "tests assert by panicking")]
 mod tests {
     use super::use_easytier_tun;
+    use crate::config::easytier::EasyTierTunSettings;
     use serde_yaml_ng::Mapping;
     use std::collections::BTreeMap;
 
@@ -61,52 +71,104 @@ mod tests {
         serde_yaml_ng::from_str(yaml).expect("valid fixture")
     }
 
-    fn settings(pairs: &[(&str, bool)]) -> BTreeMap<std::string::String, bool> {
-        pairs.iter().map(|(name, tun)| ((*name).into(), *tun)).collect()
+    fn settings(override_enabled: bool, pairs: &[(&str, bool)]) -> EasyTierTunSettings {
+        EasyTierTunSettings {
+            override_enabled,
+            tun: pairs.iter().map(|(name, tun)| ((*name).into(), *tun)).collect(),
+        }
     }
 
-    fn tun_of<'a>(config: &'a Mapping, name: &str) -> Option<&'a serde_yaml_ng::Value> {
+    fn outbound<'a>(config: &'a Mapping, name: &str) -> &'a Mapping {
         config
-            .get("proxies")?
-            .as_sequence()?
-            .iter()
-            .find(|proxy| proxy.get("name").and_then(serde_yaml_ng::Value::as_str) == Some(name))?
-            .get("tun")
+            .get("proxies")
+            .and_then(serde_yaml_ng::Value::as_sequence)
+            .and_then(|proxies| {
+                proxies
+                    .iter()
+                    .find(|proxy| proxy.get("name").and_then(serde_yaml_ng::Value::as_str) == Some(name))
+            })
+            .and_then(serde_yaml_ng::Value::as_mapping)
+            .expect("outbound exists")
+    }
+
+    const PROXIES: &str = "proxies: [{name: et-fa, type: easytier, enable-exit-node: true}, {name: et-lan, type: easytier}, {name: et-k8s-pdd, type: easytier}]";
+
+    #[test]
+    fn default_follows_the_global_tun_switch_and_the_exit_side_role() {
+        let on = use_easytier_tun(config(PROXIES), true, &settings(false, &[]));
+        assert_eq!(
+            outbound(&on, "et-fa").get("tun"),
+            Some(&serde_yaml_ng::Value::Bool(true))
+        );
+        assert_eq!(
+            outbound(&on, "et-lan").get("tun"),
+            Some(&serde_yaml_ng::Value::Bool(false))
+        );
+        assert_eq!(
+            outbound(&on, "et-k8s-pdd").get("tun"),
+            Some(&serde_yaml_ng::Value::Bool(false))
+        );
+
+        let off = use_easytier_tun(config(PROXIES), false, &settings(false, &[("et-fa", true)]));
+        for name in ["et-fa", "et-lan", "et-k8s-pdd"] {
+            assert_eq!(
+                outbound(&off, name).get("tun"),
+                Some(&serde_yaml_ng::Value::Bool(false)),
+                "{name} must be off while the global TUN switch is off"
+            );
+        }
     }
 
     #[test]
-    fn defaults_every_easytier_outbound_to_off() {
-        let out = use_easytier_tun(
-            config("proxies: [{name: et-fa, type: easytier}, {name: et-lan, type: easytier}]"),
-            &settings(&[]),
+    fn the_master_switch_replaces_the_default() {
+        let on = use_easytier_tun(config(PROXIES), true, &settings(true, &[("et-fa", false)]));
+        assert_eq!(
+            outbound(&on, "et-fa").get("tun"),
+            Some(&serde_yaml_ng::Value::Bool(false))
         );
-        assert_eq!(tun_of(&out, "et-fa"), Some(&serde_yaml_ng::Value::Bool(false)));
-        assert_eq!(tun_of(&out, "et-lan"), Some(&serde_yaml_ng::Value::Bool(false)));
+        // Missing entries are off, not the default.
+        assert_eq!(
+            outbound(&on, "et-lan").get("tun"),
+            Some(&serde_yaml_ng::Value::Bool(false))
+        );
+
+        let entry = use_easytier_tun(config(PROXIES), false, &settings(true, &[("et-lan", true)]));
+        assert_eq!(
+            outbound(&entry, "et-lan").get("tun"),
+            Some(&serde_yaml_ng::Value::Bool(true))
+        );
+        assert_eq!(
+            outbound(&entry, "et-fa").get("tun"),
+            Some(&serde_yaml_ng::Value::Bool(false))
+        );
     }
 
     #[test]
     fn the_profile_declared_value_never_wins() {
         let out = use_easytier_tun(
-            config("proxies: [{name: et-fa, type: easytier, tun: true}, {name: et-lan, type: easytier, tun: true}]"),
-            &settings(&[("et-fa", true)]),
+            config("proxies: [{name: et-fa, type: easytier, enable-exit-node: true, tun: false}]"),
+            true,
+            &settings(false, &[]),
         );
-        assert_eq!(tun_of(&out, "et-fa"), Some(&serde_yaml_ng::Value::Bool(true)));
-        assert_eq!(tun_of(&out, "et-lan"), Some(&serde_yaml_ng::Value::Bool(false)));
+        assert_eq!(
+            outbound(&out, "et-fa").get("tun"),
+            Some(&serde_yaml_ng::Value::Bool(true))
+        );
     }
 
     #[test]
     fn host_tun_subkeys_are_stripped_only_when_the_switch_is_off() {
         let profile = config(
-            "proxies: [{name: et-fa, type: easytier, tun: true, tun-routes: [10.0.0.0/8], tun-route-metric: 1100}]",
+            "proxies: [{name: et-fa, type: easytier, enable-exit-node: true, tun: true, tun-routes: [10.0.0.0/8], tun-route-metric: 1100}]",
         );
-        let off = use_easytier_tun(profile.clone(), &settings(&[]));
-        let proxy = &off["proxies"][0];
+        let off = use_easytier_tun(profile.clone(), false, &settings(false, &[]));
+        let proxy = outbound(&off, "et-fa");
         assert_eq!(proxy.get("tun"), Some(&serde_yaml_ng::Value::Bool(false)));
-        assert!(!proxy.as_mapping().expect("mapping").contains_key("tun-routes"));
-        assert!(!proxy.as_mapping().expect("mapping").contains_key("tun-route-metric"));
+        assert!(!proxy.contains_key("tun-routes"));
+        assert!(!proxy.contains_key("tun-route-metric"));
 
-        let on = use_easytier_tun(profile, &settings(&[("et-fa", true)]));
-        let proxy = &on["proxies"][0];
+        let on = use_easytier_tun(profile, true, &settings(false, &[]));
+        let proxy = outbound(&on, "et-fa");
         assert_eq!(proxy.get("tun"), Some(&serde_yaml_ng::Value::Bool(true)));
         assert_eq!(proxy.get("tun-route-metric"), Some(&serde_yaml_ng::Value::from(1100)));
     }
@@ -115,20 +177,17 @@ mod tests {
     fn non_easytier_proxies_and_missing_lists_are_untouched() {
         let out = use_easytier_tun(
             config("proxies: [{name: node, type: ss, tun: true}]"),
-            &settings(&[("node", false)]),
+            true,
+            &EasyTierTunSettings {
+                override_enabled: false,
+                tun: BTreeMap::new(),
+            },
         );
-        assert_eq!(tun_of(&out, "node"), Some(&serde_yaml_ng::Value::Bool(true)));
-        let out = use_easytier_tun(config("port: 7890"), &settings(&[("et-fa", true)]));
+        assert_eq!(
+            outbound(&out, "node").get("tun"),
+            Some(&serde_yaml_ng::Value::Bool(true))
+        );
+        let out = use_easytier_tun(config("port: 7890"), true, &settings(false, &[("et-fa", true)]));
         assert_eq!(out.get("port"), Some(&serde_yaml_ng::Value::from(7890)));
-    }
-
-    #[test]
-    fn only_the_named_outbound_gets_the_switch() {
-        let out = use_easytier_tun(
-            config("proxies: [{name: et-fa, type: easytier}, {name: et-k8s-pdd, type: easytier}]"),
-            &settings(&[("et-k8s-pdd", true)]),
-        );
-        assert_eq!(tun_of(&out, "et-fa"), Some(&serde_yaml_ng::Value::Bool(false)));
-        assert_eq!(tun_of(&out, "et-k8s-pdd"), Some(&serde_yaml_ng::Value::Bool(true)));
     }
 }

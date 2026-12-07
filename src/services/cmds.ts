@@ -245,6 +245,10 @@ export async function getEasytierOutbounds() {
   return commands.getEasytierOutbounds()
 }
 
+export async function setEasytierOverride(enabled: boolean) {
+  return commands.setEasytierOverride(enabled)
+}
+
 export async function setEasytierTun(outbound: string, enabled: boolean) {
   return commands.setEasytierTun(outbound, enabled)
 }

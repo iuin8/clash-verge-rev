@@ -1,5 +1,5 @@
 use super::{CmdResult, coded_error, proxy_aware_coded_error};
-use crate::feat::{EasytierError, EasytierOutbound};
+use crate::feat::{EasytierError, EasytierView};
 
 fn easytier_error(error: anyhow::Error) -> super::CommandFailure {
     match error.downcast_ref::<EasytierError>() {
@@ -14,20 +14,33 @@ fn easytier_error(error: anyhow::Error) -> super::CommandFailure {
             "easytier_tun_unavailable",
             "TUN is unavailable in the current run state; install the service or run with privileges",
         ),
+        Some(EasytierError::OverrideDisabled) => coded_error(
+            "easytier_override_disabled",
+            "enable the per-outbound EasyTier TUN override first",
+        ),
         None => proxy_aware_coded_error(&error, "EASYTIER_TUN_UPDATE_FAILED"),
     }
 }
 
-/// EasyTier outbounds of the active runtime, with their per-profile host TUN switch.
+/// EasyTier outbounds of the active profile, the global TUN context and the master switch.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_easytier_outbounds() -> CmdResult<Vec<EasytierOutbound>> {
+pub async fn get_easytier_outbounds() -> CmdResult<EasytierView> {
     crate::feat::list_easytier_outbounds()
         .await
         .map_err(|error| proxy_aware_coded_error(&error, "EASYTIER_OUTBOUNDS_FAILED"))
 }
 
-/// Flip one outbound's host TUN switch; applies the regenerated config before persisting.
+/// Turn the per-profile per-outbound override on or off (default off).
+#[tauri::command]
+#[specta::specta]
+pub async fn set_easytier_override(enabled: bool) -> CmdResult {
+    crate::feat::set_easytier_override(enabled)
+        .await
+        .map_err(easytier_error)
+}
+
+/// Flip one outbound's host TUN switch; requires the profile's override master switch.
 #[tauri::command]
 #[specta::specta]
 pub async fn set_easytier_tun(outbound: std::string::String, enabled: bool) -> CmdResult {

@@ -139,7 +139,7 @@
         },
         "tooltips": {
           "networkInterface": "网络接口",
-          "easytierTun": "按本机、按出站控制 EasyTier 是否创建宿主 TUN（需要系统服务或管理员权限）；订阅不再写死该行为",
+          "easytierTun": "默认跟随 TUN 模式（只有出口侧 EasyTier 出站创建宿主 TUN）；可打开高级主开关按出站覆盖。需要系统服务或管理员权限",
           "unifiedDelay": "开启统一延迟时，会进行两次延迟测试，以消除连接握手等带来的不同类型节点的延迟差异",
           "logLevel": "仅对日志目录 Service 文件夹下的内核日志文件生效",
           "openUwpTool": "Windows 8 开始限制 UWP 应用（如微软商店）直接访问本地主机的网络服务，使用此工具可绕过该限制"
@@ -280,7 +280,10 @@
   "modals": {
     "easytier": {
       "title": "EasyTier 虚拟网卡",
-      "description": "这些开关只决定本机是否为对应的 EasyTier 出站创建宿主 TUN 设备。订阅只提供覆盖网络拓扑，更新不会覆盖这里的选择。",
+      "description": "默认跟随首页的 TUN 模式：开启时只有出口侧（启用 enable-exit-node）的 EasyTier 出站创建宿主 TUN，入口侧不创建。打开下面的主开关后，可按出站单独覆盖。订阅只提供覆盖网络拓扑，更新不会覆盖本地选择。",
+      "master": "单独控制 EasyTier TUN",
+      "masterHint": "关闭时跟随 TUN 模式；打开后逐个出站覆盖，未列出的出站为关闭",
+      "followsDefault": "跟随 TUN 模式",
       "switchLabel": "{{name}} 虚拟网卡",
       "switchHint": "创建宿主 TUN（仅本机、仅当前订阅）",
       "tunUnavailable": "TUN 需要系统服务或管理员权限，当前不可用。",
