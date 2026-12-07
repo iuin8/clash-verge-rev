@@ -846,9 +846,21 @@ pub async fn get_openp2p_version() -> CmdResult<Option<std::string::String>> {
     if !binary.is_file() {
         return Ok(None);
     }
+    // openp2p opens its logger before handling -v and falls back to the binary's
+    // directory as workdir, which inside a signed .app is a sealed location.
+    let workdir = crate::core::openp2p::account::openp2p_root()
+        .and_then(|root| {
+            let dir = root.join("version");
+            crate::core::openp2p::account::create_private_dir(&dir)?;
+            Ok(dir)
+        })
+        .map_err(|error| coded_error("OPENP2P_VERSION_FAILED", format!("{error:#}")))?;
     let output = tokio::time::timeout(
         std::time::Duration::from_secs(5),
-        tokio::process::Command::new(&binary).arg("-v").output(),
+        tokio::process::Command::new(&binary)
+            .arg("-v")
+            .env("OPENP2P_WORKDIR", &workdir)
+            .output(),
     )
     .await
     .map_err(|_| coded_error("OPENP2P_VERSION_FAILED", "openp2p -v timed out"))?
