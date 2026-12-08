@@ -190,9 +190,9 @@ pub async fn set_easytier_tun(outbound: std::string::String, enabled: bool) -> R
     drop(runtime);
     if !is_easytier_outbound {
         return if name_exists {
-            Err(EasytierError::NotEasytier(outbound.into()).into())
+            Err(EasytierError::NotEasytier(outbound).into())
         } else {
-            Err(EasytierError::UnknownOutbound(outbound.into()).into())
+            Err(EasytierError::UnknownOutbound(outbound).into())
         };
     }
 
