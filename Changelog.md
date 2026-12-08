@@ -19,6 +19,16 @@
        scripts-workflow/group_platforms.sh regroups, --check verifies
      HTML comments are stripped by the update dialog's sanitizer and hidden on
      GitHub, so they never reach users. -->
+## v2.5.10-fa.11
+
+> [!IMPORTANT]
+> 这是基于上游 v2.5.10 的个人 fork 版本。
+
+### 🐞 修复问题
+
+- 修复内核重启后旧 TUN 设备残留、overlay 地址被占用的问题
+- 修复内核重启后首次访问内网与 Kubernetes 域名可能失败的问题
+
 ## v2.5.10-fa.9
 
 > [!IMPORTANT]
