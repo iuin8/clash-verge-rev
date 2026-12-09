@@ -19,6 +19,15 @@
        scripts-workflow/group_platforms.sh regroups, --check verifies
      HTML comments are stripped by the update dialog's sanitizer and hidden on
      GitHub, so they never reach users. -->
+## v2.5.10-fa.13
+
+> [!IMPORTANT]
+> 这是基于上游 v2.5.10 的个人 fork 版本。
+
+### 🐞 修复问题
+
+- 修复无服务或管理员权限时仍可开启 EasyTier「TUN 模式」开关、设置无法生效的问题
+
 ## v2.5.10-fa.12
 
 > [!IMPORTANT]
