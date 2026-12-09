@@ -86,6 +86,12 @@ export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
   }
 
   const overrideEnabled = view?.override_enabled ?? false
+  // Without TUN capability the master switch could only store an inert preference;
+  // keep it operable when it is already on so a stale value can still be turned off.
+  const masterSwitchDisabled =
+    loading ||
+    updating === 'override' ||
+    (!isTunModeAvailable && !overrideEnabled)
   const outbounds = view?.outbounds ?? []
   const tunModeState = view?.tun_enabled
     ? t('shared.statuses.enabled')
@@ -127,7 +133,7 @@ export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
         <Switch
           edge="end"
           checked={overrideEnabled}
-          disabled={loading || updating === 'override'}
+          disabled={masterSwitchDisabled}
           slotProps={{
             input: {
               'aria-label': t('settings.modals.easytier.master'),

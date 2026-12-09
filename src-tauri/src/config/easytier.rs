@@ -49,10 +49,19 @@ impl IVerge {
             .unwrap_or_default()
     }
 
+    /// Whether any TUN intent exists: the global switch or an enabled EasyTier override.
+    ///
+    /// TUN capability is machine-wide, so every reconcile path asks this. An advanced
+    /// override counts even while the global switch is off; that is exactly the state
+    /// that must be cleaned up when the machine can no longer create a device.
+    pub(crate) fn tun_requested(&self) -> bool {
+        self.enable_tun_mode.unwrap_or(false) || self.easytier_tun_requested()
+    }
+
     /// Whether any profile explicitly asks for an EasyTier host TUN beyond the default.
     ///
-    /// TUN capability is machine-wide, so the reconcile paths use this together with
-    /// `enable_tun_mode`; the settings themselves are cleared when it is unavailable.
+    /// TUN capability is machine-wide, so the reconcile paths ask
+    /// [`Self::tun_requested`] instead; the settings are cleared when it is unavailable.
     pub(crate) fn easytier_tun_requested(&self) -> bool {
         self.profile_easytier_settings
             .values()
@@ -73,6 +82,8 @@ impl IVerge {
 mod tests {
     use super::{EasyTierTunSettings, ProfileEasytierSettings};
     use crate::config::IVerge;
+    use crate::core::manager::RunningMode;
+    use crate::core::runstate::{RunState, ServiceHealth};
 
     fn verge_with(profile_uid: &str, override_enabled: bool, pairs: &[(&str, bool)]) -> IVerge {
         let mut verge = IVerge::default();
@@ -119,6 +130,49 @@ mod tests {
         );
         verge.clear_easytier_tun_settings();
         assert!(!verge.easytier_tun_requested());
+    }
+
+    #[test]
+    fn an_advanced_override_alone_requests_tun_and_is_cleaned_up_on_a_settled_sidecar() {
+        let mut verge = IVerge::default();
+        verge.profile_easytier_settings.insert(
+            "bundle-main".into(),
+            ProfileEasytierSettings {
+                override_enabled: true,
+                tun: std::iter::once(("et-fa".into(), true)).collect(),
+            },
+        );
+
+        assert!(
+            !verge.enable_tun_mode.unwrap_or(false),
+            "the global switch is off; only the advanced override asks for a device"
+        );
+        assert!(verge.tun_requested(), "the override alone is still TUN intent");
+
+        // What continue_with_sidecar / uninstall_service_and_start_sidecar settle on:
+        // no Service, not elevated, Sidecar accepted, no operation in flight.
+        let settled_sidecar = RunState {
+            health: ServiceHealth::NotInstalled,
+            pending: None,
+            sidecar_allowed: true,
+            mode: RunningMode::NotRunning,
+            is_admin: false,
+            op_in_flight: false,
+        };
+        assert!(
+            settled_sidecar.tun_should_be_disabled(verge.tun_requested()),
+            "the reconcile predicate must not early-return when only the override asks for TUN"
+        );
+
+        verge.clear_easytier_tun_settings();
+        assert!(
+            verge.profile_easytier_settings.is_empty(),
+            "the cleanup drops the master switch together with every mapping"
+        );
+        assert!(
+            !settled_sidecar.tun_should_be_disabled(verge.tun_requested()),
+            "nothing is left to disable after the cleanup"
+        );
     }
 
     #[test]

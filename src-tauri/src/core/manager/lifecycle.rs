@@ -411,7 +411,7 @@ impl CoreManager {
             // Elevation alone carries TUN on Sidecar; a Sidecar that cannot must write it off.
             let prepared = async {
                 let verge = Config::verge().await.latest_arc();
-                let tun_requested = verge.enable_tun_mode.unwrap_or(false) || verge.easytier_tun_requested();
+                let tun_requested = verge.tun_requested();
                 drop(verge);
                 if crate::core::runstate::RUN_STATE
                     .state()
@@ -483,7 +483,7 @@ impl CoreManager {
             || async {
                 // Must be asked after the uninstall: until then the Service still makes TUN capable.
                 let verge = Config::verge().await.latest_arc();
-                let tun_requested = verge.enable_tun_mode.unwrap_or(false) || verge.easytier_tun_requested();
+                let tun_requested = verge.tun_requested();
                 drop(verge);
                 if crate::core::runstate::RUN_STATE
                     .state()

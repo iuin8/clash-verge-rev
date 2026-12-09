@@ -22,7 +22,7 @@ pub async fn reconcile_startup_tun_availability() {
     // Read fresh state after prior config writes complete.
     let _config_write = Config::lock_config_write().await;
     let verge = Config::verge().await.data_arc();
-    let tun_requested = verge.enable_tun_mode.unwrap_or(false) || verge.easytier_tun_requested();
+    let tun_requested = verge.tun_requested();
     drop(verge);
     if !RUN_STATE.state().startup_tun_should_be_disabled(tun_requested) {
         return;
@@ -57,7 +57,7 @@ pub async fn reconcile_tun_availability() {
 
     // Legacy writers may still hold an uncommitted draft.
     let verge = Config::verge().await.data_arc();
-    let tun_requested = verge.enable_tun_mode.unwrap_or(false) || verge.easytier_tun_requested();
+    let tun_requested = verge.tun_requested();
     drop(verge);
     if !state.tun_should_be_disabled(tun_requested) {
         return;

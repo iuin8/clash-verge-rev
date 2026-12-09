@@ -17,6 +17,16 @@ use crate::core::runstate::RUN_STATE;
 
 const EASYTIER_OUTBOUND_TYPE: &str = "easytier";
 
+/// Enabling any EasyTier TUN control needs a machine that can create a device.
+///
+/// Disabling stays available so a preference can always be turned off again.
+const fn ensure_tun_capable(enabled: bool, tun_capable: bool) -> Result<(), EasytierError> {
+    if enabled && !tun_capable {
+        return Err(EasytierError::TunUnavailable);
+    }
+    Ok(())
+}
+
 /// The request targets a name that is not an EasyTier outbound of the active profile.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EasytierError {
@@ -133,6 +143,8 @@ pub async fn list_easytier_outbounds() -> Result<EasytierView> {
 /// Enabling does not seed values from the current defaults; an empty map simply means
 /// every outbound is off until the user flips a switch.
 pub async fn set_easytier_override(enabled: bool) -> Result<()> {
+    ensure_tun_capable(enabled, RUN_STATE.state().tun_capable())?;
+
     let _profile_write = PROFILE_WRITE_LOCK.lock().await;
     let _config_write = Config::lock_config_write().await;
 
@@ -202,9 +214,7 @@ pub async fn set_easytier_tun(outbound: std::string::String, enabled: bool) -> R
         return Err(EasytierError::OverrideDisabled.into());
     }
 
-    if enabled && !RUN_STATE.state().tun_capable() {
-        return Err(EasytierError::TunUnavailable.into());
-    }
+    ensure_tun_capable(enabled, RUN_STATE.state().tun_capable())?;
 
     let transaction = DraftTransaction::begin(vec![&verge])?;
     verge.edit_draft(|draft| {
@@ -219,4 +229,26 @@ pub async fn set_easytier_tun(outbound: std::string::String, enabled: bool) -> R
     announce(Refresh::Verge);
     announce(Refresh::Clash);
     result
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used, reason = "tests assert by panicking")]
+mod tests {
+    use super::{EasytierError, ensure_tun_capable};
+
+    #[test]
+    fn enabling_a_tun_control_needs_capability_but_disabling_does_not() {
+        assert_eq!(ensure_tun_capable(true, true), Ok(()));
+        assert_eq!(ensure_tun_capable(false, true), Ok(()));
+        assert_eq!(
+            ensure_tun_capable(false, false),
+            Ok(()),
+            "a stale preference must always be turnable off"
+        );
+        assert_eq!(
+            ensure_tun_capable(true, false),
+            Err(EasytierError::TunUnavailable),
+            "Sidecar without Service or elevation must not accept new TUN controls"
+        );
+    }
 }
