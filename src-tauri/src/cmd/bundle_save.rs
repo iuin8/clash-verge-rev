@@ -7,7 +7,7 @@
 use super::{CmdResult, coded_error};
 use crate::config::Config;
 use clash_verge_logging::{Type, logging};
-use smartstring::alias::String;
+use tristr::alias::String;
 
 /// Only an active bundle may be refreshed with unvalidated output, have refresh
 /// failures treated as fatal, or be marked validated after apply.

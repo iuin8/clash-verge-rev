@@ -59,8 +59,7 @@ impl LogTail {
                 self.read_rotated = true;
                 self.read_from(&rotated, 0)
                     .await
-                    .map(|(bytes, _)| bytes)
-                    .unwrap_or_default()
+                    .map_or_else(Vec::new, |(bytes, _)| bytes)
             }
             None => Vec::new(),
         };

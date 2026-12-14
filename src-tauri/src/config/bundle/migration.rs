@@ -7,8 +7,8 @@ use anyhow::{Context as _, Result};
 use clash_verge_draft::Draft;
 use clash_verge_logging::{Type, logging};
 use serde::Deserialize;
-use smartstring::alias::String;
 use tokio::fs;
+use tristr::alias::String;
 
 use super::{
     BUNDLE_UID, MIN_MEMBERS, commit_generated, generate, is_bundle_uid, restore_artifacts, snapshot_artifacts,
@@ -174,10 +174,10 @@ pub async fn migrate_legacy(profiles: &Draft<IProfiles>, allow_unvalidated: bool
     }
 
     if let Err(error) = profiles
-        .with_data_modify(|mut candidate| async move {
+        .with_data_modify::<_, _, _, anyhow::Error>(|mut candidate| async move {
             upsert_item(&mut candidate);
             candidate.current = Some(BUNDLE_UID.into());
-            candidate.save_file().await?;
+            crate::config::profiles::save_profiles(&candidate).await?;
             Ok((candidate, ()))
         })
         .await

@@ -2,7 +2,7 @@ use anyhow::Context as _;
 use serde::{Deserialize, Serialize};
 
 use super::{CmdResult, CommandFailure, coded_error};
-use crate::config::{Config, PrfOption};
+use crate::config::{Config, PrfOption, profiles::save_profiles};
 use crate::core::notify::{Refresh, announce};
 use crate::core::openp2p::account;
 use crate::core::openp2p::import_transaction::PreparedSubscriptionImport;
@@ -180,7 +180,7 @@ fn parse_https_url(raw: &str) -> std::result::Result<reqwest::Url, ImportReadErr
 
 /// The generic profile fetch settings an OpenP2P URL download honors. Proxy
 /// flags use the same precedence as remote profile downloads.
-fn fetch_settings(option: Option<&PrfOption>) -> (ProxyType, Option<u64>, Option<smartstring::alias::String>, bool) {
+fn fetch_settings(option: Option<&PrfOption>) -> (ProxyType, Option<u64>, Option<tristr::alias::String>, bool) {
     let proxy_type = if option.and_then(|option| option.self_proxy).unwrap_or(false) {
         ProxyType::Localhost
     } else if option.and_then(|option| option.with_proxy).unwrap_or(false) {
@@ -240,9 +240,9 @@ pub(crate) async fn patch_managed_subscription(
     let display = display.clone();
     let item_result = Config::profiles()
         .await
-        .with_data_modify(|mut profiles| async move {
+        .with_data_modify::<_, _, _, anyhow::Error>(|mut profiles| async move {
             subscriptions::patch_profile_item(&mut profiles, &updated_meta, &display, option)?;
-            profiles.save_file().await?;
+            save_profiles(&profiles).await?;
             Ok((profiles, ()))
         })
         .await;
@@ -523,7 +523,7 @@ async fn run_subscription_write(
                 }
                 return Err(anyhow::Error::new(rejected));
             }
-            if let Err(error) = candidate.save_file().await {
+            if let Err(error) = save_profiles(&candidate).await {
                 if let Err(rollback) = prepared.rollback() {
                     logging!(
                         warn,
@@ -834,8 +834,7 @@ pub async fn detect_openp2p_source(
 ) -> CmdResult<bool> {
     Ok(read_import(yaml, url, None)
         .await
-        .map(|resolved| portable::is_openp2p_document(&resolved.text))
-        .unwrap_or(false))
+        .is_ok_and(|resolved| portable::is_openp2p_document(&resolved.text)))
 }
 
 #[tauri::command]

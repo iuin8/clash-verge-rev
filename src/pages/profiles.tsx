@@ -32,10 +32,15 @@ import { readText } from '@tauri-apps/plugin-clipboard-manager'
 import { readTextFile } from '@tauri-apps/plugin-fs'
 import { useLockFn } from 'ahooks'
 import { throttle } from 'lodash-es'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation } from 'react-router'
-import { closeAllConnections } from 'tauri-plugin-mihomo-api'
 
 import {
   BaseDialog,
@@ -63,9 +68,8 @@ import {
   useProfileBundle,
 } from '@/components/profile/use-profile-bundle'
 import { ConfigViewer } from '@/components/setting/mods/config-viewer'
-import { fetchProfilesIntoCache, useProfiles } from '@/hooks/use-profiles'
+import { useProfiles } from '@/hooks/use-profiles'
 import {
-  activateOpenP2pSubscription,
   createProfile,
   deleteProfile,
   detectOpenP2pSource,
@@ -78,6 +82,12 @@ import {
 } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { errorDetail, showNotice } from '@/services/notice-service'
+import {
+  fetchProfilesIntoCache,
+  getProfileSwitch,
+  selectProfile,
+  subscribeProfileSwitch,
+} from '@/services/profiles'
 import { revalidateQuery, useQuery } from '@/services/query-client'
 import { useThemeMode } from '@/services/states'
 import {
@@ -90,33 +100,19 @@ import { isValidUrl } from '@/utils/network'
 
 // 与 src-tauri/src/main.rs 的 worker_limit 上限(8)保持一致，避免前后端更新风暴不对齐
 const PROFILE_UPDATE_WORKER_LIMIT = 8
-const PROFILE_SWITCH_LOADING_DELAY = 400
 const profilePointerSensor = PointerSensor.configure({
   activationConstraints: () => undefined,
 })
 
-interface ProfileSwitchRequest {
-  profile: string
-  notifySuccess: boolean
-  force: boolean
-}
-
-const debugProfileSwitch = (action: string, profile: string, extra?: any) => {
-  const timestamp = new Date().toISOString().substring(11, 23)
-  debugLog(`[Profile-Debug][${timestamp}] ${action}: ${profile}`, extra || '')
-}
-
 const ProfilePage = () => {
   const { t } = useTranslation()
-  const location = useLocation()
   const [url, setUrl] = useState('')
-  const [disabled, setDisabled] = useState(false)
   const [profileDndRevision, setProfileDndRevision] = useState(0)
   const [activatings, setActivatings] = useState<string[]>([])
-  const [switchTarget, setSwitchTarget] = useState<string | null>(null)
-  const [visibleSwitchingProfile, setVisibleSwitchingProfile] = useState<
-    string | null
-  >(null)
+  const profileSwitch = useSyncExternalStore(
+    subscribeProfileSwitch,
+    getProfileSwitch,
+  )
   const [loading, setLoading] = useState(false)
 
   const [batchMode, setBatchMode] = useState(false)
@@ -124,28 +120,8 @@ const ProfilePage = () => {
     () => new Set(),
   )
 
-  // Profile 切换在前端串行执行；队列中只保留用户最后一次选择。
-  const latestSwitchTargetRef = useRef<string | null>(null)
-  const queuedSwitchRef = useRef<ProfileSwitchRequest | null>(null)
-  const switchRunnerRef = useRef<Promise<void> | null>(null)
-  const switchLoadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  )
-  const currentProfileRef = useRef<string | undefined>(undefined)
-  const profilePageMountedRef = useRef(true)
-  const { current } = location.state || {}
-
-  const {
-    profiles = {},
-    patchProfiles,
-    mutateProfiles,
-    error,
-    isStale,
-  } = useProfiles()
-
-  useEffect(() => {
-    currentProfileRef.current = profiles.current!
-  }, [profiles])
+  const { profiles = {}, mutateProfiles, error, isStale } = useProfiles()
+  const currentProfile = profiles.current
 
   useEffect(() => {
     const unlisten = getCurrentWindow().onDragDropEvent(async (event) => {
@@ -278,7 +254,6 @@ const ProfilePage = () => {
         setUrl('')
       } finally {
         setLoading(false)
-        setDisabled(false)
       }
       return
     }
@@ -328,7 +303,6 @@ const ProfilePage = () => {
         )
       }
     } finally {
-      setDisabled(false)
       setLoading(false)
     }
   }
@@ -413,185 +387,14 @@ const ProfilePage = () => {
     }
   }
 
-  const activateOpenP2pTarget = useCallback(async (profile: string) => {
-    const activation = await mutate(
-      () => activateOpenP2pSubscription(profile),
-      { id: 'activate-openp2p-subscription', errorNotice: false },
-    )
-    if (!activation.ok) return { status: 'busy' as const }
-    const outcome = activation.value
-    if (outcome.status === 'valid') {
-      try {
-        await Promise.all([
-          revalidateQuery(['getProfiles']),
-          revalidateQuery(['getOpenP2pState']),
-        ])
-      } catch (error) {
-        // The switch already succeeded; a stale list is a refresh failure.
-        debugLog('[Profile] OpenP2P activation refresh failed', error)
-      }
-    }
-    return outcome
-  }, [])
-
-  const executeProfileSwitch = useCallback(
-    async ({ profile, notifySuccess, force }: ProfileSwitchRequest) => {
-      const openP2pSubscription = isOpenP2pSubscriptionUid(profile)
-      if (
-        !force &&
-        !openP2pSubscription &&
-        currentProfileRef.current === profile
-      ) {
-        debugProfileSwitch('ALREADY_CURRENT_IGNORED', profile)
-        return
-      }
-
-      debugProfileSwitch('SWITCH_START', profile)
-
-      try {
-        // The canonical profile uid is authoritative; a cached desc may lag.
-        const outcome = openP2pSubscription
-          ? await activateOpenP2pTarget(profile)
-          : await patchProfiles({ current: profile })
-        if (outcome.status === 'busy') {
-          debugProfileSwitch('SWITCH_BUSY', profile)
-          showNotice.info(
-            'profiles.page.feedback.notifications.switchBusy',
-            2000,
-          )
-          return
-        }
-
-        if (outcome.status === 'valid') {
-          currentProfileRef.current = profile
-          void refreshBundleQueries()
-          void mutateLogs().catch(() => {})
-          void mutate(() => closeAllConnections(), {
-            id: 'close-all-connections',
-            errorNotice: false,
-          }).catch(() => {})
-
-          if (
-            notifySuccess &&
-            latestSwitchTargetRef.current === profile &&
-            queuedSwitchRef.current === null
-          ) {
-            showNotice.success(
-              'profiles.page.feedback.notifications.profileSwitched',
-              1000,
-            )
-          }
-          debugProfileSwitch('SWITCH_SUCCESS', profile)
-        } else {
-          debugProfileSwitch('SWITCH_REJECTED', profile, outcome)
-        }
-      } catch (err: any) {
-        console.error(`[Profile] 切换失败:`, err)
-        showNotice.error(err, 4000)
-        void mutateProfiles().catch(() => {})
-      } finally {
-        debugProfileSwitch('SWITCH_END', profile)
-      }
-    },
-    [activateOpenP2pTarget, mutateLogs, mutateProfiles, patchProfiles],
+  const onSelect = useCallback(
+    (profile: string, force: boolean) =>
+      selectProfile(profile, force, currentProfile),
+    [currentProfile],
   )
-
-  const runProfileSwitchQueue = useCallback(async () => {
-    while (profilePageMountedRef.current && queuedSwitchRef.current) {
-      const request = queuedSwitchRef.current
-      queuedSwitchRef.current = null
-      await executeProfileSwitch(request)
-    }
-  }, [executeProfileSwitch])
-
-  const activateProfile = useCallback(
-    (profile: string, notifySuccess: boolean, force = false) => {
-      if (!profilePageMountedRef.current) return Promise.resolve()
-
-      if (
-        !force &&
-        !isOpenP2pSubscriptionUid(profile) &&
-        currentProfileRef.current === profile &&
-        switchRunnerRef.current === null
-      ) {
-        debugProfileSwitch('ALREADY_CURRENT_IGNORED', profile)
-        return Promise.resolve()
-      }
-
-      if (
-        latestSwitchTargetRef.current === profile &&
-        switchRunnerRef.current
-      ) {
-        debugProfileSwitch('DUPLICATE_SWITCH_IGNORED', profile)
-        return switchRunnerRef.current
-      }
-
-      latestSwitchTargetRef.current = profile
-      queuedSwitchRef.current = { profile, notifySuccess, force }
-      setSwitchTarget(profile)
-      setVisibleSwitchingProfile(null)
-      if (switchLoadingTimerRef.current) {
-        window.clearTimeout(switchLoadingTimerRef.current)
-      }
-      switchLoadingTimerRef.current = window.setTimeout(() => {
-        if (
-          profilePageMountedRef.current &&
-          latestSwitchTargetRef.current === profile
-        ) {
-          setVisibleSwitchingProfile(profile)
-        }
-      }, PROFILE_SWITCH_LOADING_DELAY)
-
-      if (switchRunnerRef.current) {
-        debugProfileSwitch('SWITCH_QUEUED', profile)
-        return switchRunnerRef.current
-      }
-
-      const runner = runProfileSwitchQueue().finally(() => {
-        if (switchRunnerRef.current === runner) {
-          switchRunnerRef.current = null
-          latestSwitchTargetRef.current = null
-          if (switchLoadingTimerRef.current) {
-            window.clearTimeout(switchLoadingTimerRef.current)
-            switchLoadingTimerRef.current = null
-          }
-          if (profilePageMountedRef.current) {
-            setSwitchTarget(null)
-            setVisibleSwitchingProfile(null)
-          }
-        }
-      })
-      switchRunnerRef.current = runner
-      return runner
-    },
-    [runProfileSwitchQueue],
-  )
-
-  const onSelect = async (profile: string, force: boolean) => {
-    await activateProfile(profile, true, force)
-  }
-
-  useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      if (current) {
-        await mutateProfiles()
-        if (cancelled) return
-        await activateProfile(current, false)
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [current, activateProfile, mutateProfiles])
 
   const onEnhance = useLockFn(async (notifySuccess: boolean) => {
-    if (switchRunnerRef.current) {
-      debugLog(
-        `[Profile] 有profile正在切换中(${latestSwitchTargetRef.current})，跳过enhance操作`,
-      )
-      return
-    }
+    if (getProfileSwitch()) return
 
     const currentProfiles = currentActivatings()
     setActivatings((prev) => [...new Set([...prev, ...currentProfiles])])
@@ -732,15 +535,59 @@ const ProfilePage = () => {
     }
   }
 
-  const toggleProfileSelection = (uid: string) => {
-    if (bundle.isBundleItem(uid)) return
-    const result = toggleBundleProfileSelection(selectedProfiles, uid)
+  // Item-grid callbacks stay identity-stable so ProfileItem's memo holds
+  // across unrelated page state (URL input keystrokes, switch spinners).
+  const bundleRef = useRef(bundle)
+  bundleRef.current = bundle
+  const selectedProfilesRef = useRef(selectedProfiles)
+  selectedProfilesRef.current = selectedProfiles
+
+  const toggleProfileSelection = useCallback((uid: string) => {
+    if (bundleRef.current.isBundleItem(uid)) return
+    const result = toggleBundleProfileSelection(
+      selectedProfilesRef.current,
+      uid,
+    )
     if (result.refused) {
       showNotice.error('profiles.page.feedback.errors.openp2pBundleLimit')
       return
     }
     setSelectedProfiles(result.selected)
-  }
+  }, [])
+
+  const onEnhanceRef = useRef(onEnhance)
+  onEnhanceRef.current = onEnhance
+  const onDeleteRef = useRef(onDelete)
+  onDeleteRef.current = onDelete
+
+  const handleItemEdit = useCallback((item: IProfileItem) => {
+    viewerRef.current?.edit(item)
+  }, [])
+
+  const handleItemSave = useCallback(
+    async (uid: string, prev?: string, curr?: string) => {
+      void refreshBundleQueries()
+      if (
+        prev !== curr &&
+        profiles.current === uid &&
+        !isOpenP2pSubscriptionUid(uid)
+      ) {
+        await onEnhanceRef.current(false)
+      }
+    },
+    [profiles],
+  )
+
+  const handleItemDelete = useCallback(
+    (uid: string) => {
+      if (batchMode) {
+        toggleProfileSelection(uid)
+      } else {
+        onDeleteRef.current(uid)
+      }
+    },
+    [batchMode, toggleProfileSelection],
+  )
 
   const selectAllProfiles = () => {
     setSelectedProfiles(selectAllBundleProfiles(profileItems, selectedProfiles))
@@ -806,20 +653,6 @@ const ProfilePage = () => {
   const dividercolor = isLight
     ? 'rgba(0, 0, 0, 0.06)'
     : 'rgba(255, 255, 255, 0.06)'
-
-  // 卸载后不再执行尚未发送的切换意图。
-  useEffect(() => {
-    profilePageMountedRef.current = true
-    return () => {
-      profilePageMountedRef.current = false
-      queuedSwitchRef.current = null
-      latestSwitchTargetRef.current = null
-      if (switchLoadingTimerRef.current) {
-        window.clearTimeout(switchLoadingTimerRef.current)
-        switchLoadingTimerRef.current = null
-      }
-    }
-  }, [])
 
   return (
     <BasePage
@@ -923,7 +756,7 @@ const ProfilePage = () => {
                 onClick={bundle.requestBundleAction}
                 disabled={
                   bundle.selectedMembers.length < 2 ||
-                  switchTarget !== null ||
+                  profileSwitch !== null ||
                   bundle.busy
                 }
                 sx={{ whiteSpace: 'nowrap' }}
@@ -977,7 +810,7 @@ const ProfilePage = () => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
               return
             }
-            if (!url || disabled || loading) {
+            if (!url || loading) {
               return
             }
             event.preventDefault()
@@ -1010,7 +843,7 @@ const ProfilePage = () => {
           }}
         />
         <Button
-          disabled={!url || disabled}
+          disabled={!url}
           loading={loading}
           variant="contained"
           size="small"
@@ -1060,10 +893,13 @@ const ProfilePage = () => {
                   key={item.uid}
                   id={item.uid!}
                   index={index}
-                  selected={(switchTarget ?? profiles.current) === item.uid}
+                  selected={
+                    (profileSwitch?.profile ?? profiles.current) === item.uid
+                  }
                   activating={
                     activatings.includes(item.uid!) ||
-                    visibleSwitchingProfile === item.uid
+                    (profileSwitch?.showProgress === true &&
+                      profileSwitch.profile === item.uid)
                   }
                   itemData={item}
                   mutateProfiles={mutateProfiles}
@@ -1082,10 +918,13 @@ const ProfilePage = () => {
                   key={item.uid}
                   id={item.uid!}
                   index={index}
-                  selected={(switchTarget ?? profiles.current) === item.uid}
+                  selected={
+                    (profileSwitch?.profile ?? profiles.current) === item.uid
+                  }
                   activating={
                     activatings.includes(item.uid!) ||
-                    visibleSwitchingProfile === item.uid
+                    (profileSwitch?.showProgress === true &&
+                      profileSwitch.profile === item.uid)
                   }
                   itemData={item}
                   titleAdornment={
@@ -1107,28 +946,13 @@ const ProfilePage = () => {
                     completedUpdateRevisions.get(item.uid!) ?? 0
                   }
                   mutateProfiles={mutateProfiles}
-                  onSelect={(f) => onSelect(item.uid!, f)}
-                  onEdit={() => viewerRef.current?.edit(item)}
-                  onSave={async (prev, curr) => {
-                    void refreshBundleQueries()
-                    if (
-                      prev !== curr &&
-                      profiles.current === item.uid &&
-                      !isOpenP2pSubscriptionUid(item.uid)
-                    ) {
-                      await onEnhance(false)
-                    }
-                  }}
-                  onDelete={() => {
-                    if (batchMode) {
-                      toggleProfileSelection(item.uid!)
-                    } else {
-                      onDelete(item.uid!)
-                    }
-                  }}
+                  onSelect={onSelect}
+                  onEdit={handleItemEdit}
+                  onSave={handleItemSave}
+                  onDelete={handleItemDelete}
                   batchMode={batchMode}
                   isSelected={selectedProfiles.has(item.uid!)}
-                  onSelectionChange={() => toggleProfileSelection(item.uid!)}
+                  onSelectionChange={toggleProfileSelection}
                 />
               ),
             )}
@@ -1183,7 +1007,7 @@ const ProfilePage = () => {
         open={bundle.detailsOpen}
         view={bundle.view}
         conflicts={bundle.conflicts}
-        busy={bundle.busy || switchTarget !== null}
+        busy={bundle.busy || profileSwitch !== null}
         onClose={bundle.closeDetails}
         onEditMembers={bundle.editMembers}
         onRefresh={bundle.refresh}

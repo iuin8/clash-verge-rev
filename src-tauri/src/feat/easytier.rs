@@ -104,7 +104,7 @@ fn proxy_names(config: &Mapping) -> Vec<&str> {
 /// Read-only view for the settings dialog: master switch, global context, outbounds.
 pub async fn list_easytier_outbounds() -> Result<EasytierView> {
     let runtime = Config::runtime().await.latest_arc();
-    let outbounds = runtime.config.as_ref().map(easytier_outbounds).unwrap_or_default();
+    let outbounds = runtime.config.as_ref().map_or_else(Vec::new, easytier_outbounds);
     drop(runtime);
 
     let profiles = Config::profiles().await.latest_arc();

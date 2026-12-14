@@ -74,7 +74,7 @@ impl Drop for TempHome {
     }
 }
 
-fn uids(list: &[&str]) -> Vec<smartstring::alias::String> {
+fn uids(list: &[&str]) -> Vec<tristr::alias::String> {
     list.iter().map(|uid| (*uid).into()).collect()
 }
 

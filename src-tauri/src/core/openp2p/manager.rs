@@ -170,9 +170,8 @@ impl AccountSlot {
                 host: account
                     .gateway
                     .as_ref()
-                    .map(|gateway| gateway.host.clone())
-                    .unwrap_or_default(),
-                port: account.gateway.as_ref().map(|gateway| gateway.port).unwrap_or(0),
+                    .map_or_else(Default::default, |gateway| gateway.host.clone()),
+                port: account.gateway.as_ref().map_or(0, |gateway| gateway.port),
             },
             node: account.node.clone(),
             public_ip_port: account.public_ip_port,
@@ -613,9 +612,9 @@ async fn ensure_current_projection(store: &SubscriptionStore, runtime: &Subscrip
     }
     let meta = runtime.meta.clone();
     profiles
-        .with_data_modify(|mut candidate| async move {
+        .with_data_modify::<_, _, _, anyhow::Error>(|mut candidate| async move {
             if subscriptions::upsert_profile_item(&mut candidate, &meta, meta.imported_at as usize)? {
-                candidate.save_file().await?;
+                crate::config::profiles::save_profiles(&candidate).await?;
             }
             Ok((candidate, ()))
         })
@@ -633,14 +632,13 @@ fn purge_inactive_accounts(active_profile_uid: Option<&str>) {
     let active_accounts = current_id
         .as_ref()
         .and_then(|id| store.load_config(id).ok())
-        .map(|config| {
+        .map_or_else(BTreeSet::new, |config| {
             config
                 .accounts
                 .into_iter()
                 .map(|account| account.id)
                 .collect::<BTreeSet<_>>()
-        })
-        .unwrap_or_default();
+        });
     for meta in store.list().unwrap_or_default() {
         if current_id == Some(meta.id.as_str()) {
             continue;

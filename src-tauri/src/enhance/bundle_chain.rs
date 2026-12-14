@@ -4,25 +4,22 @@
 //! chain items; applying the global fallback here would run them twice
 //! (`process_global_items` already did).
 
-use serde_yaml_ng::Mapping;
-use smartstring::alias::String;
+use std::sync::Arc;
 
-use super::{
-    chain::{ChainItem, ChainType},
-    chain_item_or_default,
-    seq::SeqMap,
-};
+use clash_verge_config_render::{ChainItem, RenderProfile};
+use tristr::alias::String;
+
+use super::{chain_item_or_default, default_profile};
 use crate::config::{IProfiles, PrfItem};
-use crate::utils::tmpl;
 
 pub(super) struct ChainItems {
-    pub(crate) merge_item: ChainItem,
-    pub(crate) script_item: ChainItem,
-    pub(crate) rules_item: ChainItem,
-    pub(crate) proxies_item: ChainItem,
-    pub(crate) groups_item: ChainItem,
-    pub(crate) global_merge: ChainItem,
-    pub(crate) global_script: ChainItem,
+    pub(crate) merge_item: Arc<ChainItem>,
+    pub(crate) script_item: Arc<ChainItem>,
+    pub(crate) rules_item: Arc<ChainItem>,
+    pub(crate) proxies_item: Arc<ChainItem>,
+    pub(crate) groups_item: Arc<ChainItem>,
+    pub(crate) global_merge: Arc<ChainItem>,
+    pub(crate) global_script: Arc<ChainItem>,
 }
 
 fn profile_chain_uids(current_profile_uid: &String, current_item: &PrfItem) -> [Option<String>; 5] {
@@ -59,45 +56,35 @@ pub(super) async fn collect_chain_items(
     let [merge_uid, script_uid, rules_uid, proxies_uid, groups_uid] =
         profile_chain_uids(current_profile_uid, current_item);
 
+    let RenderProfile {
+        merge_item: default_merge,
+        script_item: default_script,
+        rules_item: default_rules,
+        proxies_item: default_proxies,
+        groups_item: default_groups,
+        global_merge: default_global_merge,
+        global_script: default_global_script,
+        ..
+    } = default_profile();
+
     let (merge_item, script_item, rules_item, proxies_item, groups_item, global_merge, global_script) = tokio::join!(
         chain_item_or_default(merge_uid.as_ref().and_then(|uid| profiles.get_item(uid).ok()), || {
-            ChainItem {
-                uid: "".into(),
-                data: ChainType::Merge(Mapping::new()),
-            }
-        },),
+            default_merge
+        }),
         chain_item_or_default(script_uid.as_ref().and_then(|uid| profiles.get_item(uid).ok()), || {
-            ChainItem {
-                uid: "".into(),
-                data: ChainType::Script(tmpl::ITEM_SCRIPT.into()),
-            }
-        },),
+            default_script
+        }),
         chain_item_or_default(rules_uid.as_ref().and_then(|uid| profiles.get_item(uid).ok()), || {
-            ChainItem {
-                uid: "".into(),
-                data: ChainType::Rules(SeqMap::default()),
-            }
-        },),
+            default_rules
+        }),
         chain_item_or_default(proxies_uid.as_ref().and_then(|uid| profiles.get_item(uid).ok()), || {
-            ChainItem {
-                uid: "".into(),
-                data: ChainType::Proxies(SeqMap::default()),
-            }
-        },),
+            default_proxies
+        }),
         chain_item_or_default(groups_uid.as_ref().and_then(|uid| profiles.get_item(uid).ok()), || {
-            ChainItem {
-                uid: "".into(),
-                data: ChainType::Groups(SeqMap::default()),
-            }
-        },),
-        chain_item_or_default(profiles.get_item("Merge").ok(), || ChainItem {
-            uid: "Merge".into(),
-            data: ChainType::Merge(Mapping::new()),
-        },),
-        chain_item_or_default(profiles.get_item("Script").ok(), || ChainItem {
-            uid: "Script".into(),
-            data: ChainType::Script(tmpl::ITEM_SCRIPT.into()),
-        },),
+            default_groups
+        }),
+        chain_item_or_default(profiles.get_item("Merge").ok(), || default_global_merge),
+        chain_item_or_default(profiles.get_item("Script").ok(), || default_global_script),
     );
 
     ChainItems {
@@ -116,7 +103,7 @@ pub(super) async fn collect_chain_items(
 mod tests {
     use super::profile_chain_uids;
     use crate::config::PrfItem;
-    use smartstring::alias::String;
+    use tristr::alias::String;
 
     #[test]
     fn bundle_profiles_skip_per_profile_chain_uids() {

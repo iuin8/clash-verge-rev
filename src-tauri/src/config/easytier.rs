@@ -7,8 +7,8 @@
 //! switch can replace that default with explicit per-outbound switches.
 
 use serde::{Deserialize, Serialize};
-use smartstring::alias::String;
 use std::collections::BTreeMap;
+use tristr::alias::String;
 
 use super::IVerge;
 
@@ -38,7 +38,7 @@ impl IVerge {
     pub(crate) fn easytier_settings_for(&self, profile_uid: &str) -> EasyTierTunSettings {
         self.profile_easytier_settings
             .get(profile_uid)
-            .map(|settings| EasyTierTunSettings {
+            .map_or_else(EasyTierTunSettings::default, |settings| EasyTierTunSettings {
                 override_enabled: settings.override_enabled,
                 tun: settings
                     .tun
@@ -46,7 +46,6 @@ impl IVerge {
                     .map(|(outbound, enabled)| (outbound.as_str().into(), *enabled))
                     .collect(),
             })
-            .unwrap_or_default()
     }
 
     /// Whether any TUN intent exists: the global switch or an enabled EasyTier override.

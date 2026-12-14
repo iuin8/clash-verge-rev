@@ -10,7 +10,7 @@ import {
 } from '@mui/material'
 import { useLockFn } from 'ahooks'
 import type { Ref } from 'react'
-import { useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { useImperativeHandle, useRef, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
@@ -71,30 +71,24 @@ export function ProfileViewer({
       },
     })
 
-  useImperativeHandle(ref, () => ({
-    create: () => {
-      setOpenType('new')
-      setOpen(true)
-    },
-    edit: (item: IProfileItem) => {
-      if (item) {
-        reset(item)
-      }
-      setOpenType('edit')
-      setOpen(true)
-    },
-  }))
-
-  const selfProxy = watch('option.self_proxy')
-  const withProxy = watch('option.with_proxy')
-
-  useEffect(() => {
-    if (selfProxy) setValue('option.with_proxy', false)
-  }, [selfProxy, setValue])
-
-  useEffect(() => {
-    if (withProxy) setValue('option.self_proxy', false)
-  }, [setValue, withProxy])
+  // The handle only closes over stable form/state setters.
+  useImperativeHandle(
+    ref,
+    () => ({
+      create: () => {
+        setOpenType('new')
+        setOpen(true)
+      },
+      edit: (item: IProfileItem) => {
+        if (item) {
+          reset(item)
+        }
+        setOpenType('edit')
+        setOpen(true)
+      },
+    }),
+    [reset],
+  )
 
   const handleOk = useLockFn(
     handleSubmit(async (form) => {
@@ -313,61 +307,6 @@ export function ProfileViewer({
   const managedOpenP2p =
     openType === 'edit' && isManagedOpenP2pProfile(watch('uid'))
 
-  const updateIntervalField = (
-    <Controller
-      name="option.update_interval"
-      control={control}
-      render={({ field }) => {
-        const interval = Number(field.value)
-        const tooFrequent =
-          Number.isFinite(interval) &&
-          interval > 0 &&
-          interval < MIN_UPDATE_INTERVAL
-
-        return (
-          <TextField
-            {...text}
-            {...field}
-            type="number"
-            label={t('profiles.modals.profileForm.fields.updateInterval')}
-            helperText={
-              tooFrequent
-                ? t('profiles.modals.profileForm.warnings.frequentUpdate', {
-                    minutes: MIN_UPDATE_INTERVAL,
-                  })
-                : undefined
-            }
-            slotProps={{
-              formHelperText: { sx: { color: 'warning.main' } },
-              input: {
-                endAdornment: (
-                  <InputAdornment position="end">
-                    {t('shared.units.minutes')}
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-        )
-      }}
-    />
-  )
-
-  const allowAutoUpdateField = (
-    <Controller
-      name="option.allow_auto_update"
-      control={control}
-      render={({ field }) => (
-        <StyledBox>
-          <InputLabel>
-            {t('profiles.modals.profileForm.fields.allowAutoUpdate')}
-          </InputLabel>
-          <Switch checked={field.value ?? true} {...field} color="primary" />
-        </StyledBox>
-      )}
-    />
-  )
-
   return (
     <BaseDialog
       open={open}
@@ -501,7 +440,44 @@ export function ProfileViewer({
               />
             )}
           />
-          {updateIntervalField}
+          <Controller
+            name="option.update_interval"
+            control={control}
+            render={({ field }) => {
+              const interval = Number(field.value)
+              const tooFrequent =
+                Number.isFinite(interval) &&
+                interval > 0 &&
+                interval < MIN_UPDATE_INTERVAL
+
+              return (
+                <TextField
+                  {...text}
+                  {...field}
+                  type="number"
+                  label={t('profiles.modals.profileForm.fields.updateInterval')}
+                  helperText={
+                    tooFrequent
+                      ? t(
+                          'profiles.modals.profileForm.warnings.frequentUpdate',
+                          { minutes: MIN_UPDATE_INTERVAL },
+                        )
+                      : undefined
+                  }
+                  slotProps={{
+                    formHelperText: { sx: { color: 'warning.main' } },
+                    input: {
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          {t('shared.units.minutes')}
+                        </InputAdornment>
+                      ),
+                    },
+                  }}
+                />
+              )
+            }}
+          />
           <Controller
             name="option.with_proxy"
             control={control}
@@ -510,7 +486,15 @@ export function ProfileViewer({
                 <InputLabel>
                   {t('profiles.modals.profileForm.fields.useSystemProxy')}
                 </InputLabel>
-                <Switch checked={field.value!} {...field} color="primary" />
+                <Switch
+                  checked={field.value!}
+                  {...field}
+                  onChange={(_, checked) => {
+                    field.onChange(checked)
+                    if (checked) setValue('option.self_proxy', false)
+                  }}
+                  color="primary"
+                />
               </StyledBox>
             )}
           />
@@ -523,7 +507,15 @@ export function ProfileViewer({
                 <InputLabel>
                   {t('profiles.modals.profileForm.fields.useClashProxy')}
                 </InputLabel>
-                <Switch checked={field.value!} {...field} color="primary" />
+                <Switch
+                  checked={field.value!}
+                  {...field}
+                  onChange={(_, checked) => {
+                    field.onChange(checked)
+                    if (checked) setValue('option.with_proxy', false)
+                  }}
+                  color="primary"
+                />
               </StyledBox>
             )}
           />
@@ -541,7 +533,22 @@ export function ProfileViewer({
             )}
           />
 
-          {allowAutoUpdateField}
+          <Controller
+            name="option.allow_auto_update"
+            control={control}
+            render={({ field }) => (
+              <StyledBox>
+                <InputLabel>
+                  {t('profiles.modals.profileForm.fields.allowAutoUpdate')}
+                </InputLabel>
+                <Switch
+                  checked={field.value ?? true}
+                  {...field}
+                  color="primary"
+                />
+              </StyledBox>
+            )}
+          />
         </>
       )}
     </BaseDialog>

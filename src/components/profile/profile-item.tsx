@@ -22,6 +22,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useReducer,
   useRef,
   useState,
@@ -61,13 +62,13 @@ export interface ProfileItemProps {
   activating: boolean
   itemData: IProfileItem
   mutateProfiles: () => Promise<void>
-  onSelect: (force: boolean) => void
-  onEdit: () => void
-  onSave?: (prev?: string, curr?: string) => void
-  onDelete: () => void
+  onSelect: (uid: string, force: boolean) => void
+  onEdit: (item: IProfileItem) => void
+  onSave?: (uid: string, prev?: string, curr?: string) => void
+  onDelete: (uid: string) => void
   batchMode?: boolean
   isSelected?: boolean
-  onSelectionChange?: () => void
+  onSelectionChange?: (uid: string) => void
   /** Display name override (e.g. a localized default name). */
   titleOverride?: string
   /** Extra elements after the title (e.g. a badge or inline action). */
@@ -90,6 +91,8 @@ export type ContextMenuItem = {
   disabled: boolean
   danger?: boolean
 }
+
+const EMPTY_CONTEXT_MENU: ContextMenuItem[] = []
 
 const ProfileItemBase = (props: ProfileItemProps) => {
   const {
@@ -132,7 +135,6 @@ const ProfileItemBase = (props: ProfileItemProps) => {
   const setProfileLoading = useSetProfileLoading()
 
   const [showNextUpdate, setShowNextUpdate] = useState(false)
-  const showNextUpdateRef = useRef(false)
   const [nextUpdateTime, setNextUpdateTime] = useState('')
   const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
@@ -225,10 +227,6 @@ const ProfileItemBase = (props: ProfileItemProps) => {
   }
 
   useEffect(() => {
-    showNextUpdateRef.current = showNextUpdate
-  }, [showNextUpdate])
-
-  useEffect(() => {
     if (showNextUpdate) {
       fetchNextUpdateTime()
     }
@@ -239,8 +237,10 @@ const ProfileItemBase = (props: ProfileItemProps) => {
     updated,
   ])
 
+  const isNextUpdateShown = useEffectEvent(() => showNextUpdate)
+
   useEffect(() => {
-    if (timerUpdateRevision === 0 || !showNextUpdateRef.current) return
+    if (timerUpdateRevision === 0 || !isNextUpdateShown()) return
 
     if (refreshTimeoutRef.current !== undefined) {
       clearTimeout(refreshTimeoutRef.current)
@@ -257,7 +257,7 @@ const ProfileItemBase = (props: ProfileItemProps) => {
   }, [fetchNextUpdateTime, timerUpdateRevision])
 
   useEffect(() => {
-    if (completedUpdateRevision === 0 || !showNextUpdateRef.current) return
+    if (completedUpdateRevision === 0 || !isNextUpdateShown()) return
     fetchNextUpdateTime()
   }, [completedUpdateRevision, fetchNextUpdateTime])
 
@@ -333,7 +333,7 @@ const ProfileItemBase = (props: ProfileItemProps) => {
 
   const onEditInfo = () => {
     setAnchorEl(null)
-    onEdit()
+    onEdit(itemData)
   }
 
   const onShareQrCode = () => {
@@ -373,7 +373,7 @@ const ProfileItemBase = (props: ProfileItemProps) => {
 
   const onForceSelect = () => {
     setAnchorEl(null)
-    onSelect(true)
+    onSelect(id, true)
   }
 
   const onOpenFile = useLockFn(async () => {
@@ -463,7 +463,7 @@ const ProfileItemBase = (props: ProfileItemProps) => {
       setAnchorEl(null)
       if (batchMode) {
         if (onSelectionChange) {
-          onSelectionChange()
+          onSelectionChange(id)
         }
       } else {
         setConfirmOpen(true)
@@ -479,15 +479,17 @@ const ProfileItemBase = (props: ProfileItemProps) => {
     extendScript: !option?.script,
   }
 
-  const contextMenu: ContextMenuItem[] = profileMenuActions(
-    itemData,
-    openP2pSubscription,
-  ).map((action) => ({
-    label: menuLabels[action],
-    handler: menuHandlers[action],
-    disabled: menuDisabled[action] ?? false,
-    ...(action === 'delete' ? { danger: true } : {}),
-  }))
+  // The context menu is closed on almost every render; building its items
+  // only while open keeps the idle path allocation-free.
+  const contextMenu: ContextMenuItem[] =
+    anchorEl === null
+      ? EMPTY_CONTEXT_MENU
+      : profileMenuActions(itemData, openP2pSubscription).map((action) => ({
+          label: menuLabels[action],
+          handler: menuHandlers[action],
+          disabled: menuDisabled[action] ?? false,
+          ...(action === 'delete' ? { danger: true } : {}),
+        }))
   const boxStyle = {
     height: 26,
     display: 'flex',
@@ -505,7 +507,7 @@ const ProfileItemBase = (props: ProfileItemProps) => {
             e.stopPropagation()
             return
           }
-          onSelect(false)
+          onSelect(id, false)
         }}
         onContextMenu={(event) => {
           const { clientX, clientY } = event
@@ -546,7 +548,7 @@ const ProfileItemBase = (props: ProfileItemProps) => {
                 onClick={(e) => {
                   e.stopPropagation()
                   if (onSelectionChange) {
-                    onSelectionChange()
+                    onSelectionChange(id)
                   }
                 }}
               >
@@ -748,8 +750,8 @@ const ProfileItemBase = (props: ProfileItemProps) => {
         itemData={itemData}
         option={option}
         openP2pSubscription={openP2pSubscription}
-        onSave={onSave}
-        onDelete={onDelete}
+        onSave={(prev, curr) => onSave?.(id, prev, curr)}
+        onDelete={() => onDelete(id)}
         mutateProfiles={mutateProfiles}
         dialogs={dialogs}
       />

@@ -203,9 +203,9 @@ const BundleProfileItemBase = (props: BundleProfileItemProps) => {
       activating={activating}
       itemData={itemData}
       mutateProfiles={mutateProfiles}
-      onSelect={selectBundle}
+      onSelect={(_uid, force) => selectBundle(force)}
       onEdit={() => {}}
-      onDelete={onDelete}
+      onDelete={() => onDelete()}
       batchMode={batchMode}
       selectable={false}
       titleOverride={displayName ?? undefined}

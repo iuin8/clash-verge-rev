@@ -4,12 +4,12 @@ use super::{CmdResult, coded_error};
 use crate::cmd::validate::{ValidationNoticeTarget, handle_validation_notice};
 use crate::config::{
     Config, IProfiles,
-    profiles::{self, PROFILE_WRITE_LOCK},
+    profiles::{self, PROFILE_WRITE_LOCK, cleanup_profile_files, save_profiles},
 };
 use crate::core::{CoreManager, handle, timer::Timer, tray::Tray};
 use clash_verge_draft::Draft;
 use clash_verge_logging::{Type, logging, logging_error};
-use smartstring::alias::String;
+use tristr::alias::String;
 
 /// Corrupt bundle metadata must never block deleting an unrelated profile.
 /// Deleting the bundle itself remains the repair path. The corrupt file is left
@@ -184,15 +184,16 @@ async fn delete_profile_with_bundle(index: String) -> CmdResult {
     let bundle_artifacts = bundle_plan.artifacts;
 
     let update_result = profiles
-        .with_data_modify(|mut candidate| async move {
+        .with_data_modify::<_, _, _, anyhow::Error>(|mut candidate| async move {
             let original = candidate.clone();
-            let (deleting_current, mut plan) = candidate.plan_delete_item(&index)?;
+            let mut plan = candidate.plan_delete_item(&index)?;
+            let deleting_current = plan.deleting_current;
             if remove_bundle_item
                 && !crate::config::bundle::is_bundle_uid(&index)
                 && candidate.get_item(crate::config::bundle::BUNDLE_UID).is_ok()
             {
-                let (_, bundle_delete) = candidate.plan_delete_item(crate::config::bundle::BUNDLE_UID)?;
-                plan.absorb(bundle_delete);
+                let bundle_delete = candidate.plan_delete_item(crate::config::bundle::BUNDLE_UID)?;
+                plan.files.extend(bundle_delete.files);
             }
             let needs_runtime_update = deleting_current || (affects_bundle && bundle_was_current);
             let guard = if needs_runtime_update {
@@ -204,11 +205,11 @@ async fn delete_profile_with_bundle(index: String) -> CmdResult {
                     Err(outcome) => return Ok((original, Err(outcome))),
                 }
             } else {
-                candidate.save_file().await?;
+                save_profiles(&candidate).await?;
                 None
             };
             let current = candidate.current.clone();
-            plan.cleanup().await;
+            cleanup_profile_files(plan.files).await;
             Ok((candidate, Ok((needs_runtime_update, current, guard))))
         })
         .await;

@@ -49,8 +49,7 @@ pub(super) fn verify_reference_integrity(base: &mut Mapping, conflicts: &mut Vec
         let group_name = group_map
             .get("name")
             .and_then(Value::as_str)
-            .map(str::to_owned)
-            .unwrap_or_default();
+            .map_or_else(Default::default, str::to_owned);
         for field in ["proxies", "use"] {
             let Some(Value::Sequence(members)) = group_map.get_mut(field) else {
                 continue;

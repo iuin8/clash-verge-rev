@@ -227,9 +227,10 @@ pub(super) fn merge_proxy_groups(ctx: &mut MergeContext, base: &mut Mapping, sup
 
             let existing_settings = target_group
                 .as_mapping()
-                .map(filtered_group_settings)
-                .unwrap_or_default();
-            let incoming_settings = group.as_mapping().map(filtered_group_settings).unwrap_or_default();
+                .map_or_else(Default::default, filtered_group_settings);
+            let incoming_settings = group
+                .as_mapping()
+                .map_or_else(Default::default, filtered_group_settings);
             if existing_settings != incoming_settings || !can_merge_group_members(target_group, group) {
                 push_conflict(
                     &mut ctx.conflicts,

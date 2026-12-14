@@ -6,7 +6,7 @@
 
 use anyhow::{Result, bail};
 use clash_verge_logging::{Type, logging};
-use smartstring::alias::String;
+use tristr::alias::String;
 
 use crate::{
     config::{Config, PrfOption, bundle},
@@ -18,7 +18,7 @@ use crate::{
     utils::help::mask_err,
 };
 
-use super::profile::{perform_profile_update, should_update_profile};
+use super::subscription::{perform_profile_update, should_update_profile};
 use crate::core::openp2p::subscriptions::is_subscription_profile_uid;
 
 /// Which update path a profile uid takes: OpenP2P subscriptions own their
@@ -237,7 +237,7 @@ pub async fn update_profile(uid: &String, option: Option<&PrfOption>, is_mannual
         if openp2p {
             return update_direct_subscription(uid, option, is_mannual_trigger).await;
         }
-        return super::profile::update_profile(uid, option, is_mannual_trigger).await;
+        return super::update_profile(uid, option, is_mannual_trigger).await;
     }
 
     let profile_persisted = if openp2p {

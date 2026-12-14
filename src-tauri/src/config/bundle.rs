@@ -15,12 +15,12 @@ use anyhow::{Context as _, Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Mapping;
 use sha2::{Digest as _, Sha256};
-use smartstring::alias::String;
 use tokio::fs;
+use tristr::alias::String;
 
 use crate::config::{IProfiles, PrfItem};
 use crate::enhance::multi_merge::{self, ConflictEntry};
-use crate::utils::{dirs, help, yaml_emitter};
+use crate::utils::{dirs, help};
 
 mod init;
 mod lifecycle;
@@ -255,13 +255,13 @@ pub async fn save_meta(meta: &BundleMeta) -> Result<()> {
             .await
             .with_context(|| format!("failed to create {}", parent.display()))?;
     }
-    help::save_yaml_str(&path, &serialize_meta(meta)?)
+    help::save_yaml_str(&path, &serialize_meta(meta)?, None)
         .await
         .with_context(|| format!("failed to write {}", path.display()))
 }
 
 pub async fn write_generated(yaml: &str) -> Result<()> {
-    help::save_yaml_str(&generated_path()?, yaml)
+    help::save_yaml_str(&generated_path()?, yaml, None)
         .await
         .context("failed to write the generated bundle profile")
 }
@@ -300,7 +300,7 @@ async fn restore_file(path: PathBuf, contents: Option<&[u8]>) -> Result<()> {
                 fs::create_dir_all(parent).await?;
             }
             let text = std::str::from_utf8(bytes).context("bundle snapshot is not UTF-8")?;
-            help::save_yaml_str(&path, text)
+            help::save_yaml_str(&path, text, None)
                 .await
                 .with_context(|| format!("failed to restore {}", path.display()))
         }
@@ -347,7 +347,8 @@ pub async fn generate(profiles: &IProfiles, members: &[String]) -> Result<Genera
     }
 
     let (merged, conflicts) = multi_merge::multi_profile_merge(&configs, &names);
-    let body = yaml_emitter::to_mihomo_config_string(&merged).context("failed to serialize the bundle profile")?;
+    let body =
+        crate::config::mihomo_yaml::serialize_for_export(&merged).context("failed to serialize the bundle profile")?;
     let yaml = format!("{GENERATED_HEADER}{body}");
     Ok(GeneratedBundle {
         meta: BundleMeta {
@@ -555,7 +556,7 @@ pub fn remove_profile_settings(verge: &mut crate::config::IVerge) -> bool {
 pub async fn clear_profile_settings() -> Result<bool> {
     let verge = crate::config::Config::verge().await;
     let removed = verge
-        .with_data_modify(|mut candidate| async move {
+        .with_data_modify::<_, _, _, anyhow::Error>(|mut candidate| async move {
             let removed = remove_profile_settings(&mut candidate);
             Ok((candidate, removed))
         })

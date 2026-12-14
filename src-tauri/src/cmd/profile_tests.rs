@@ -38,16 +38,11 @@ async fn committing_profile_switch_preserves_profiles_added_after_draft_creation
         current: Some("a".into()),
         items: Some(vec![profile("a"), profile("b")]),
     });
-    profiles.edit_draft(|draft| {
-        draft.patch_config(&IProfiles {
-            current: Some("b".into()),
-            items: None,
-        });
-    });
+    profiles.edit_draft(|draft| draft.patch_current(Some(&"b".into())));
     profiles
         .with_data_modify(|mut committed| async move {
             committed.items.get_or_insert_with(Vec::new).push(profile("new"));
-            Ok((committed, ()))
+            Ok::<_, clash_verge_draft::DraftConflict>((committed, ()))
         })
         .await?;
 

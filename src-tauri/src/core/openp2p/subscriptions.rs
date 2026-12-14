@@ -313,10 +313,10 @@ impl SubscriptionStore {
     /// Source metadata for the OpenP2P view. Reads the raw source once; the
     /// result is cached by the manager instead of being rebuilt per event.
     pub fn source_view(&self, meta: &SubscriptionMeta) -> OpenP2PSource {
-        let (version, contains_mihomo, self_contained) = self
-            .read_source(&meta.id)
-            .map(|raw| inspect_source(&raw, &self.secrets(&meta.id)))
-            .unwrap_or((None, false, false));
+        let (version, contains_mihomo, self_contained) =
+            self.read_source(&meta.id).map_or((None, false, false), |raw| {
+                inspect_source(&raw, &self.secrets(&meta.id))
+            });
         OpenP2PSource {
             kind: match meta.source {
                 OpenP2PImportSourceKind::Url => "url".into(),
@@ -699,8 +699,7 @@ fn valid_id(id: &str) -> bool {
 fn now_secs() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_secs())
-        .unwrap_or_default()
+        .map_or(0, |duration| duration.as_secs())
 }
 
 #[cfg(test)]

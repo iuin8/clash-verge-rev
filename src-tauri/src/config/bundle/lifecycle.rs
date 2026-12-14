@@ -9,6 +9,7 @@ use super::{
     BUNDLE_UID, IProfiles, TeardownOutcome, clear_profile_settings, generated_path, meta_path, multi_merge,
     remove_artifacts,
 };
+use crate::config::profiles::{cleanup_profile_files, save_profiles};
 
 /// What an orphaned bundle item (missing from profiles) still needs cleaned up.
 /// Per-profile settings are orphaned even when no artifacts remain.
@@ -68,13 +69,13 @@ pub async fn teardown(profiles: &Draft<IProfiles>) -> Result<TeardownOutcome> {
 
     if has_item {
         let plan = profiles
-            .with_data_modify(|mut candidate| async move {
+            .with_data_modify::<_, _, _, anyhow::Error>(|mut candidate| async move {
                 let plan = candidate.plan_delete_item(BUNDLE_UID)?;
-                candidate.save_file().await?;
-                Ok((candidate, plan.1))
+                save_profiles(&candidate).await?;
+                Ok((candidate, plan))
             })
             .await?;
-        plan.cleanup().await;
+        cleanup_profile_files(plan.files).await;
     }
     let removal = remove_artifacts().await;
     if let Err(error) = clear_profile_settings().await {

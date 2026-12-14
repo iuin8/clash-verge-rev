@@ -7,7 +7,7 @@ use crate::config::{Config, PrfItem, bundle, profiles::PROFILE_WRITE_LOCK};
 use crate::core::{CoreManager, handle, tray::Tray};
 use crate::enhance::multi_merge::{self, ConflictEntry};
 use clash_verge_logging::{Type, logging};
-use smartstring::alias::String;
+use tristr::alias::String;
 
 mod materialize;
 
@@ -114,7 +114,7 @@ pub async fn set_bundle_members(uids: Vec<std::string::String>) -> CmdResult {
     }
 
     let update_result = profiles
-        .with_data_modify(|mut candidate| async move {
+        .with_data_modify::<_, _, _, anyhow::Error>(|mut candidate| async move {
             let original = candidate.clone();
             bundle::upsert_item(&mut candidate);
             candidate.current = Some(bundle::BUNDLE_UID.into());
