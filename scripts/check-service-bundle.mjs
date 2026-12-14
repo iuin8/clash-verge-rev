@@ -10,15 +10,18 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const cargoManifest = join(root, 'src-tauri', 'Cargo.toml')
 const cargo = readFileSync(cargoManifest, 'utf8')
+// The dependency may be declared with a release tag or with an inline
+// version (service-release.mjs resolves the helper from that version). Prefer
+// the explicit tag when present, otherwise fall back to the version field.
 const dependency = cargo.match(
-  /^clash_verge_service_ipc\s*=\s*\{[^}]*\btag\s*=\s*"v?([^"]+)"/m,
+  /^clash_verge_service_ipc\s*=\s*\{[^}]*\b(?:tag\s*=\s*"v?([^"]+)"|version\s*=\s*"([^"]+)")/m,
 )
-if (!dependency) {
+const expected = dependency?.[1] || dependency?.[2]
+if (!expected) {
   throw new Error(
-    'clash_verge_service_ipc must declare a tagged service helper version',
+    'clash_verge_service_ipc must declare a tagged or versioned service helper',
   )
 }
-const expected = dependency[1]
 const serviceName =
   process.platform === 'win32'
     ? 'clash-verge-service.exe'
