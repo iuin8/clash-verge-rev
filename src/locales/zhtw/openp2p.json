@@ -171,20 +171,8 @@
     "kernel": "OpenP2P 內核"
   },
   "upstream": {
-    "layout": {
-      "components": {
-        "navigation": {
-          "tabs": {
-            "openp2p": "OpenP2P"
-          }
-        }
-      }
-    },
     "profiles": {
       "page": {
-        "actions": {
-          "importOpenP2P": "匯入 OpenP2P YAML"
-        },
         "feedback": {
           "errors": {
             "openp2pBundleLimit": "一個訂閱組合只能包含一個 OpenP2P 訂閱。"

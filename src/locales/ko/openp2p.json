@@ -171,20 +171,8 @@
     "kernel": "OpenP2P core"
   },
   "upstream": {
-    "layout": {
-      "components": {
-        "navigation": {
-          "tabs": {
-            "openp2p": "OpenP2P"
-          }
-        }
-      }
-    },
     "profiles": {
       "page": {
-        "actions": {
-          "importOpenP2P": "Import OpenP2P YAML"
-        },
         "feedback": {
           "errors": {
             "openp2pBundleLimit": "프로필 번들에는 OpenP2P 구독을 하나만 포함할 수 있습니다."

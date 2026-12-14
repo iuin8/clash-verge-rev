@@ -546,15 +546,6 @@ export interface TranslationResources {
         title: string
       }
       upstream: {
-        layout: {
-          components: {
-            navigation: {
-              tabs: {
-                openp2p: string
-              }
-            }
-          }
-        }
         profiles: {
           components: {
             profileItem: {
@@ -562,9 +553,6 @@ export interface TranslationResources {
             }
           }
           page: {
-            actions: {
-              importOpenP2P: string
-            }
             feedback: {
               errors: {
                 openp2pBundleLimit: string

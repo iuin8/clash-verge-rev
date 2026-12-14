@@ -171,20 +171,8 @@
     "kernel": "OpenP2P core"
   },
   "upstream": {
-    "layout": {
-      "components": {
-        "navigation": {
-          "tabs": {
-            "openp2p": "OpenP2P"
-          }
-        }
-      }
-    },
     "profiles": {
       "page": {
-        "actions": {
-          "importOpenP2P": "Import OpenP2P YAML"
-        },
         "feedback": {
           "errors": {
             "openp2pBundleLimit": "Bir Profil Paketi yalnızca bir OpenP2P aboneliği içerebilir."

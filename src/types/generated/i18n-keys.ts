@@ -377,8 +377,6 @@ export const translationKeys = [
   'openp2p.settings.version',
   'openp2p.settings.unknown',
   'openp2p.settings.kernel',
-  'openp2p.upstream.layout.components.navigation.tabs.openp2p',
-  'openp2p.upstream.profiles.page.actions.importOpenP2P',
   'openp2p.upstream.profiles.page.feedback.errors.openp2pBundleLimit',
   'openp2p.upstream.profiles.components.profileItem.openp2p',
   'openp2p.upstream.settings.sections.clash.form.fields.easytierTun',
