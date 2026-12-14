@@ -27,18 +27,20 @@ import subprocess
 import sys
 from pathlib import Path
 
-DEFAULT_UPSTREAM = "v2.5.10"
+DEFAULT_UPSTREAM = "v2.6.0-rc"
 RELEASE_WORKFLOW = ".github/workflows/release.yml"
 
-# Recorded at HEAD 84638263 on branch fa/v2.5.10-rebuild, after this checker was
-# added. Update deliberately after an intentional divergence change and record
-# the new reading in the SOP. CLI --max-* flags override individual budgets.
+# Recorded at the v2.6.0-rc merge result on fa/v2.6.0-fa.0 (14859de4 plus the
+# locale-key cleanup). The old v2.5.10 baseline stopped describing the current
+# upstream, so both the ref and the budgets are re-measured against v2.6.0-rc.
+# Update deliberately after an intentional divergence change and record the new
+# reading in the SOP. CLI --max-* flags override individual budgets.
 BASELINE = {
-    "modified_files": 31,
-    "modified_added_lines": 1050,
-    "modified_deleted_lines": 278,
-    "modified_hunks": 125,
-    "fork_only_files": 66,
+    "modified_files": 56,
+    "modified_added_lines": 2500,
+    "modified_deleted_lines": 800,
+    "modified_hunks": 270,
+    "fork_only_files": 130,
     "modified_locales": 0,
     "release_hunks": 1,
 }
@@ -60,6 +62,19 @@ WATCHLIST = [
         "path": "src-tauri/src/feat/bundle_update.rs",
         "why": "manual/auto update wrapper; automatic updates defer materialization",
         "markers": ["defer_bundle_materialize", "mark_bundle_dirty"],
+    },
+    {
+        "path": "src-tauri/src/feat/subscription.rs",
+        "why": "fork visibility hook so bundle_update can reuse upstream update flow",
+        "markers": [
+            "pub(crate) async fn should_update_profile",
+            "pub(crate) async fn perform_profile_update",
+        ],
+    },
+    {
+        "path": "src-tauri/src/cmd/profile.rs",
+        "why": "enhance_profiles and delete keep the bundle lifecycle hooks",
+        "markers": ["mark_validated_if_current", "bundle_delete::try_delete"],
     },
     {
         "path": "src/locales/*/bundle.json",
