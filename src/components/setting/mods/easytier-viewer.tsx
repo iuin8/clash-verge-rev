@@ -100,7 +100,7 @@ export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
   return (
     <BaseDialog
       open={open}
-      title={t('settings.modals.easytier.title')}
+      title={t('openp2p.upstream.settings.modals.easytier.title')}
       okBtn={t('shared.actions.close')}
       disableCancel
       disableOk={loading}
@@ -109,7 +109,7 @@ export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
       onClose={() => setOpen(false)}
     >
       <Typography variant="body2" color="text.secondary">
-        {t('settings.modals.easytier.description')}
+        {t('openp2p.upstream.settings.modals.easytier.description')}
       </Typography>
       <Typography
         variant="caption"
@@ -121,14 +121,14 @@ export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
 
       {!isTunModeAvailable && (
         <Typography variant="body2" color="warning.main" sx={{ mt: 1 }}>
-          {t('settings.modals.easytier.tunUnavailable')}
+          {t('openp2p.upstream.settings.modals.easytier.tunUnavailable')}
         </Typography>
       )}
 
       <ListItem disableGutters sx={{ mt: 1 }}>
         <ListItemText
-          primary={t('settings.modals.easytier.master')}
-          secondary={t('settings.modals.easytier.masterHint')}
+          primary={t('openp2p.upstream.settings.modals.easytier.master')}
+          secondary={t('openp2p.upstream.settings.modals.easytier.masterHint')}
         />
         <Switch
           edge="end"
@@ -136,7 +136,9 @@ export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
           disabled={masterSwitchDisabled}
           slotProps={{
             input: {
-              'aria-label': t('settings.modals.easytier.master'),
+              'aria-label': t(
+                'openp2p.upstream.settings.modals.easytier.master',
+              ),
             },
           }}
           onChange={() => void toggleOverride(!overrideEnabled)}
@@ -145,7 +147,7 @@ export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
 
       {!loading && outbounds.length === 0 && (
         <Typography variant="body2" sx={{ mt: 2 }}>
-          {t('settings.modals.easytier.empty')}
+          {t('openp2p.upstream.settings.modals.easytier.empty')}
         </Typography>
       )}
 
@@ -162,8 +164,10 @@ export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
                 primary={outbound.name}
                 secondary={
                   overrideEnabled
-                    ? t('settings.modals.easytier.switchHint')
-                    : t('settings.modals.easytier.followsDefault')
+                    ? t('openp2p.upstream.settings.modals.easytier.switchHint')
+                    : t(
+                        'openp2p.upstream.settings.modals.easytier.followsDefault',
+                      )
                 }
               />
               <Switch
@@ -176,9 +180,12 @@ export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
                 }
                 slotProps={{
                   input: {
-                    'aria-label': t('settings.modals.easytier.switchLabel', {
-                      name: outbound.name,
-                    }),
+                    'aria-label': t(
+                      'openp2p.upstream.settings.modals.easytier.switchLabel',
+                      {
+                        name: outbound.name,
+                      },
+                    ),
                   },
                 }}
                 onChange={() =>
@@ -192,7 +199,7 @@ export function EasytierViewer({ ref }: { ref?: Ref<DialogRef> }) {
 
       <Box sx={{ mt: 1 }}>
         <Typography variant="caption" color="text.secondary">
-          {t('settings.modals.easytier.scope')}
+          {t('openp2p.upstream.settings.modals.easytier.scope')}
         </Typography>
       </Box>
     </BaseDialog>

@@ -328,7 +328,7 @@ export function ProfileViewer({
           {...text}
           sx={{ mt: 1, mb: 1 }}
           label={t('profiles.modals.profileForm.fields.type')}
-          value={t('profiles.components.profileItem.openp2p')}
+          value={t('openp2p.upstream.profiles.components.profileItem.openp2p')}
           slotProps={{ input: { readOnly: true } }}
         />
       ) : (

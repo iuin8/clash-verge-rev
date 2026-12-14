@@ -549,7 +549,9 @@ const ProfilePage = () => {
       uid,
     )
     if (result.refused) {
-      showNotice.error('profiles.page.feedback.errors.openp2pBundleLimit')
+      showNotice.error(
+        'openp2p.upstream.profiles.page.feedback.errors.openp2pBundleLimit',
+      )
       return
     }
     setSelectedProfiles(result.selected)
@@ -931,7 +933,9 @@ const ProfilePage = () => {
                     isOpenP2pSubscriptionUid(item.uid) ? (
                       <Chip
                         size="small"
-                        label={t('profiles.components.profileItem.openp2p')}
+                        label={t(
+                          'openp2p.upstream.profiles.components.profileItem.openp2p',
+                        )}
                         color="primary"
                         variant="outlined"
                         sx={{ ml: 0.5, height: 20, flexShrink: 0 }}

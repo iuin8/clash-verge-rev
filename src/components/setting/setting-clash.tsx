@@ -214,10 +214,14 @@ const SettingClash = ({ onError }: Props) => {
       </SettingItem>
 
       <SettingItem
-        label={t('settings.sections.clash.form.fields.easytierTun')}
+        label={t(
+          'openp2p.upstream.settings.sections.clash.form.fields.easytierTun',
+        )}
         extra={
           <TooltipIcon
-            title={t('settings.sections.clash.form.tooltips.easytierTun')}
+            title={t(
+              'openp2p.upstream.settings.sections.clash.form.tooltips.easytierTun',
+            )}
             sx={{ opacity: '0.7' }}
           />
         }

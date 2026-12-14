@@ -9,8 +9,7 @@
         "rules": "ルール",
         "logs": "ログ",
         "unlock": "テスト",
-        "settings": "設定",
-        "openp2p": "OpenP2P"
+        "settings": "設定"
       },
       "menu": {
         "reorderMode": "Menu reorder mode",

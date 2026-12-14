@@ -4,8 +4,7 @@
       "updateAll": "更新所有订阅",
       "viewRuntimeConfig": "查看运行时订阅",
       "reactivate": "重新激活订阅",
-      "import": "导入",
-      "importOpenP2P": "导入 OpenP2P YAML"
+      "import": "导入"
     },
     "batch": {
       "actions": {
@@ -38,8 +37,7 @@
         "readFailed": "读取订阅失败",
         "reorderFailed": "调整订阅顺序失败",
         "switchFailed": "切换订阅失败",
-        "updateFailed": "更新订阅失败",
-        "openp2pBundleLimit": "一个订阅组合只能包含一个 OpenP2P 订阅。"
+        "updateFailed": "更新订阅失败"
       },
       "notifications": {
         "importRetry": "订阅导入失败，尝试使用 Clash 代理导入",
@@ -107,8 +105,7 @@
         "noSchedule": "没有计划",
         "unknown": "未知",
         "autoUpdateDisabled": "自动更新已禁用"
-      },
-      "openp2p": "OpenP2P"
+      }
     }
   },
   "modals": {

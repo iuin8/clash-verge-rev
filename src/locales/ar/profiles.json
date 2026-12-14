@@ -4,8 +4,7 @@
       "updateAll": "تحديث جميع الملفات الشخصية",
       "viewRuntimeConfig": "عرض تكوين وقت التشغيل",
       "reactivate": "إعادة تنشيط الملفات الشخصية",
-      "import": "استيراد",
-      "importOpenP2P": "Import OpenP2P YAML"
+      "import": "استيراد"
     },
     "batch": {
       "actions": {
@@ -38,8 +37,7 @@
         "readFailed": "تعذّر قراءة الملف الشخصي",
         "reorderFailed": "تعذّر إعادة ترتيب الملفات الشخصية",
         "switchFailed": "تعذّر تبديل الملف الشخصي",
-        "updateFailed": "تعذّر تحديث الملف الشخصي",
-        "openp2pBundleLimit": "يمكن أن تحتوي حزمة الملفات الشخصية على اشتراك OpenP2P واحد فقط."
+        "updateFailed": "تعذّر تحديث الملف الشخصي"
       },
       "notifications": {
         "importRetry": "Import failed, retrying with Clash proxy...",
@@ -107,8 +105,7 @@
         "noSchedule": "No schedule",
         "unknown": "Unknown",
         "autoUpdateDisabled": "Auto update disabled"
-      },
-      "openp2p": "OpenP2P"
+      }
     }
   },
   "modals": {

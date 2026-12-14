@@ -4,8 +4,7 @@
       "updateAll": "Actualizar todas las suscripciones",
       "viewRuntimeConfig": "Ver configuración en tiempo de ejecución",
       "reactivate": "Reactivar suscripciones",
-      "import": "Importar",
-      "importOpenP2P": "Import OpenP2P YAML"
+      "import": "Importar"
     },
     "batch": {
       "actions": {
@@ -38,8 +37,7 @@
         "readFailed": "No se pudo leer la suscripción",
         "reorderFailed": "No se pudo reordenar las suscripciones",
         "switchFailed": "No se pudo cambiar de suscripción",
-        "updateFailed": "No se pudo actualizar la suscripción",
-        "openp2pBundleLimit": "Un paquete de perfiles solo puede contener una suscripción OpenP2P."
+        "updateFailed": "No se pudo actualizar la suscripción"
       },
       "notifications": {
         "importRetry": "Error al importar la suscripción. Intentando con el proxy de Clash...",
@@ -107,8 +105,7 @@
         "noSchedule": "Sin programación",
         "unknown": "Desconocido",
         "autoUpdateDisabled": "La actualización automática está deshabilitada"
-      },
-      "openp2p": "OpenP2P"
+      }
     }
   },
   "modals": {

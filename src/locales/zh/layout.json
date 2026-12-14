@@ -9,8 +9,7 @@
         "rules": "规 则",
         "logs": "日 志",
         "unlock": "测 试",
-        "settings": "设 置",
-        "openp2p": "OpenP2P"
+        "settings": "设 置"
       },
       "menu": {
         "reorderMode": "菜单排序模式",

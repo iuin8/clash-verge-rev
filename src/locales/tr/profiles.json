@@ -4,8 +4,7 @@
       "updateAll": "Tüm Profilleri Güncelle",
       "viewRuntimeConfig": "Çalışma Zamanı Yapılandırmasını Görüntüle",
       "reactivate": "Profilleri Yeniden Etkinleştir",
-      "import": "İçe Aktar",
-      "importOpenP2P": "Import OpenP2P YAML"
+      "import": "İçe Aktar"
     },
     "batch": {
       "actions": {
@@ -38,8 +37,7 @@
         "readFailed": "Profil okunamadı",
         "reorderFailed": "Profiller yeniden sıralanamadı",
         "switchFailed": "Profil değiştirilemedi",
-        "updateFailed": "Profil güncellenemedi",
-        "openp2pBundleLimit": "Bir Profil Paketi yalnızca bir OpenP2P aboneliği içerebilir."
+        "updateFailed": "Profil güncellenemedi"
       },
       "notifications": {
         "importRetry": "İçe aktarma başarısız oldu, Clash vekil ile yeniden deneniyor...",
@@ -107,8 +105,7 @@
         "noSchedule": "Program yok",
         "unknown": "Bilinmiyor",
         "autoUpdateDisabled": "Otomatik güncelleme devre dışı"
-      },
-      "openp2p": "OpenP2P"
+      }
     }
   },
   "modals": {

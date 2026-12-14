@@ -4,8 +4,7 @@
       "updateAll": "Atualizar todos os perfis",
       "viewRuntimeConfig": "Ver configuração em execução",
       "reactivate": "Reativar perfis",
-      "import": "Importar",
-      "importOpenP2P": "Import OpenP2P YAML"
+      "import": "Importar"
     },
     "batch": {
       "actions": {
@@ -38,8 +37,7 @@
         "readFailed": "Falha ao ler o perfil",
         "reorderFailed": "Falha ao reordenar os perfis",
         "switchFailed": "Falha ao trocar de perfil",
-        "updateFailed": "Falha ao atualizar o perfil",
-        "openp2pBundleLimit": "Um pacote de perfis pode conter apenas uma assinatura OpenP2P."
+        "updateFailed": "Falha ao atualizar o perfil"
       },
       "notifications": {
         "importRetry": "Falha na importação, tentando novamente com o proxy Clash...",
@@ -107,8 +105,7 @@
         "noSchedule": "Sem agendamento",
         "unknown": "Desconhecido",
         "autoUpdateDisabled": "Atualização automática desativada"
-      },
-      "openp2p": "OpenP2P"
+      }
     }
   },
   "modals": {

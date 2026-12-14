@@ -318,7 +318,6 @@ export interface TranslationResources {
             connections: string
             home: string
             logs: string
-            openp2p: string
             profiles: string
             proxies: string
             rules: string
@@ -546,6 +545,62 @@ export interface TranslationResources {
         saved: string
         title: string
       }
+      upstream: {
+        layout: {
+          components: {
+            navigation: {
+              tabs: {
+                openp2p: string
+              }
+            }
+          }
+        }
+        profiles: {
+          components: {
+            profileItem: {
+              openp2p: string
+            }
+          }
+          page: {
+            actions: {
+              importOpenP2P: string
+            }
+            feedback: {
+              errors: {
+                openp2pBundleLimit: string
+              }
+            }
+          }
+        }
+        settings: {
+          modals: {
+            easytier: {
+              description: string
+              empty: string
+              followsDefault: string
+              master: string
+              masterHint: string
+              scope: string
+              switchHint: string
+              switchLabel: string
+              title: string
+              tunUnavailable: string
+            }
+          }
+          sections: {
+            clash: {
+              form: {
+                fields: {
+                  easytierTun: string
+                }
+                tooltips: {
+                  easytierTun: string
+                }
+              }
+            }
+          }
+        }
+      }
     }
     profiles: {
       components: {
@@ -583,7 +638,6 @@ export interface TranslationResources {
           }
         }
         profileItem: {
-          openp2p: string
           status: {
             autoUpdateDisabled: string
             lastUpdateFailed: string
@@ -710,7 +764,6 @@ export interface TranslationResources {
       page: {
         actions: {
           import: string
-          importOpenP2P: string
           reactivate: string
           updateAll: string
           viewRuntimeConfig: string
@@ -737,7 +790,6 @@ export interface TranslationResources {
             invalidUrl: string
             onlyYaml: string
             openFailed: string
-            openp2pBundleLimit: string
             readFailed: string
             reorderFailed: string
             switchFailed: string
@@ -1366,18 +1418,6 @@ export interface TranslationResources {
             hosts: string
           }
         }
-        easytier: {
-          description: string
-          empty: string
-          followsDefault: string
-          master: string
-          masterHint: string
-          scope: string
-          switchHint: string
-          switchLabel: string
-          title: string
-          tunUnavailable: string
-        }
         hotkey: {
           functions: {
             direct: string
@@ -1570,7 +1610,6 @@ export interface TranslationResources {
               allowLan: string
               clashCore: string
               dnsOverwrite: string
-              easytierTun: string
               external: string
               ipv6: string
               logLevel: string
@@ -1614,7 +1653,6 @@ export interface TranslationResources {
               }
             }
             tooltips: {
-              easytierTun: string
               logLevel: string
               networkInterface: string
               openUwpTool: string

@@ -4,8 +4,7 @@
       "updateAll": "Alle Abonnements aktualisieren",
       "viewRuntimeConfig": "Laufzeit-Abonnement anzeigen",
       "reactivate": "Abonnement erneut aktivieren",
-      "import": "Importieren",
-      "importOpenP2P": "Import OpenP2P YAML"
+      "import": "Importieren"
     },
     "batch": {
       "actions": {
@@ -38,8 +37,7 @@
         "readFailed": "Abonnement konnte nicht gelesen werden",
         "reorderFailed": "Abonnements konnten nicht neu angeordnet werden",
         "switchFailed": "Abonnement konnte nicht gewechselt werden",
-        "updateFailed": "Abonnement konnte nicht aktualisiert werden",
-        "openp2pBundleLimit": "Ein Profilbündel kann nur ein OpenP2P-Abonnement enthalten."
+        "updateFailed": "Abonnement konnte nicht aktualisiert werden"
       },
       "notifications": {
         "importRetry": "Import des Abonnements fehlgeschlagen. Versuche es mit dem Clash-Proxy erneut...",
@@ -107,8 +105,7 @@
         "noSchedule": "Kein Zeitplan",
         "unknown": "Unbekannt",
         "autoUpdateDisabled": "Automatische Aktualisierung deaktiviert"
-      },
-      "openp2p": "OpenP2P"
+      }
     }
   },
   "modals": {

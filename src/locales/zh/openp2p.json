@@ -169,5 +169,61 @@
     "version": "内核版本",
     "unknown": "未知",
     "kernel": "OpenP2P 内核"
+  },
+  "upstream": {
+    "layout": {
+      "components": {
+        "navigation": {
+          "tabs": {
+            "openp2p": "OpenP2P"
+          }
+        }
+      }
+    },
+    "profiles": {
+      "page": {
+        "actions": {
+          "importOpenP2P": "导入 OpenP2P YAML"
+        },
+        "feedback": {
+          "errors": {
+            "openp2pBundleLimit": "一个订阅组合只能包含一个 OpenP2P 订阅。"
+          }
+        }
+      },
+      "components": {
+        "profileItem": {
+          "openp2p": "OpenP2P"
+        }
+      }
+    },
+    "settings": {
+      "sections": {
+        "clash": {
+          "form": {
+            "fields": {
+              "easytierTun": "EasyTier 虚拟网卡"
+            },
+            "tooltips": {
+              "easytierTun": "默认跟随 TUN 模式（只有出口侧 EasyTier 出站创建宿主 TUN）；可打开高级主开关按出站覆盖。需要系统服务或管理员权限"
+            }
+          }
+        }
+      },
+      "modals": {
+        "easytier": {
+          "title": "EasyTier 虚拟网卡",
+          "description": "默认跟随首页的 TUN 模式：开启时只有出口侧（启用 enable-exit-node）的 EasyTier 出站创建宿主 TUN，入口侧不创建。打开下面的主开关后，可按出站单独覆盖。订阅只提供覆盖网络拓扑，更新不会覆盖本地选择。",
+          "master": "单独控制 EasyTier TUN",
+          "masterHint": "关闭时跟随 TUN 模式；打开后逐个出站覆盖，未列出的出站为关闭",
+          "followsDefault": "跟随 TUN 模式",
+          "switchLabel": "{{name}} 虚拟网卡",
+          "switchHint": "创建宿主 TUN（仅本机、仅当前订阅）",
+          "tunUnavailable": "TUN 需要系统服务或管理员权限，当前不可用。",
+          "empty": "当前订阅没有 EasyTier 出站。",
+          "scope": "设置按订阅分别保存（组合订阅使用其 uid）；系统级接管仍由首页的 TUN 模式 / 系统代理控制。"
+        }
+      }
+    }
   }
 }

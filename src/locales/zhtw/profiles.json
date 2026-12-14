@@ -4,8 +4,7 @@
       "updateAll": "更新所有訂閱",
       "viewRuntimeConfig": "查看執行時訂閱",
       "reactivate": "重新啟用訂閱",
-      "import": "匯入",
-      "importOpenP2P": "匯入 OpenP2P YAML"
+      "import": "匯入"
     },
     "batch": {
       "actions": {
@@ -38,8 +37,7 @@
         "readFailed": "讀取訂閱失敗",
         "reorderFailed": "調整訂閱順序失敗",
         "switchFailed": "切換訂閱失敗",
-        "updateFailed": "更新訂閱失敗",
-        "openp2pBundleLimit": "一個訂閱組合只能包含一個 OpenP2P 訂閱。"
+        "updateFailed": "更新訂閱失敗"
       },
       "notifications": {
         "importRetry": "訂閱匯入失敗，嘗試使用 Clash 代理匯入",
@@ -107,8 +105,7 @@
         "noSchedule": "沒有排程",
         "unknown": "未知",
         "autoUpdateDisabled": "自動更新已停用"
-      },
-      "openp2p": "OpenP2P"
+      }
     }
   },
   "modals": {

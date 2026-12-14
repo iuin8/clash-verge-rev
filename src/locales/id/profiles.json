@@ -4,8 +4,7 @@
       "updateAll": "Perbarui Semua Profil",
       "viewRuntimeConfig": "Lihat Konfigurasi Runtime",
       "reactivate": "Reaktivasi Profil",
-      "import": "Impor",
-      "importOpenP2P": "Import OpenP2P YAML"
+      "import": "Impor"
     },
     "batch": {
       "actions": {
@@ -38,8 +37,7 @@
         "readFailed": "Gagal membaca profil",
         "reorderFailed": "Gagal mengurutkan ulang profil",
         "switchFailed": "Gagal beralih profil",
-        "updateFailed": "Gagal memperbarui profil",
-        "openp2pBundleLimit": "Paket Profil hanya dapat berisi satu langganan OpenP2P."
+        "updateFailed": "Gagal memperbarui profil"
       },
       "notifications": {
         "importRetry": "Import failed, retrying with Clash proxy...",
@@ -107,8 +105,7 @@
         "noSchedule": "No schedule",
         "unknown": "Unknown",
         "autoUpdateDisabled": "Auto update disabled"
-      },
-      "openp2p": "OpenP2P"
+      }
     }
   },
   "modals": {

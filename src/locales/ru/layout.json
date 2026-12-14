@@ -9,8 +9,7 @@
         "rules": "Правила",
         "logs": "Логи",
         "unlock": "Тест",
-        "settings": "Настройки",
-        "openp2p": "OpenP2P"
+        "settings": "Настройки"
       },
       "menu": {
         "reorderMode": "Режим изменения порядка меню",

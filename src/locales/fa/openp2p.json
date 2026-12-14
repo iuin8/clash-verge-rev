@@ -169,5 +169,61 @@
     "version": "Kernel version",
     "unknown": "Unknown",
     "kernel": "OpenP2P core"
+  },
+  "upstream": {
+    "layout": {
+      "components": {
+        "navigation": {
+          "tabs": {
+            "openp2p": "OpenP2P"
+          }
+        }
+      }
+    },
+    "profiles": {
+      "page": {
+        "actions": {
+          "importOpenP2P": "Import OpenP2P YAML"
+        },
+        "feedback": {
+          "errors": {
+            "openp2pBundleLimit": "یک بسته پروفایل می‌تواند فقط یک اشتراک OpenP2P داشته باشد."
+          }
+        }
+      },
+      "components": {
+        "profileItem": {
+          "openp2p": "OpenP2P"
+        }
+      }
+    },
+    "settings": {
+      "sections": {
+        "clash": {
+          "form": {
+            "fields": {
+              "easytierTun": "EasyTier TUN"
+            },
+            "tooltips": {
+              "easytierTun": "Control per outbound whether EasyTier creates a host TUN device on this machine (needs the system service or admin rights); the subscription no longer hardcodes it"
+            }
+          }
+        }
+      },
+      "modals": {
+        "easytier": {
+          "title": "EasyTier TUN",
+          "description": "These switches decide only whether this machine creates a host TUN device for the matching EasyTier outbound. The subscription carries overlay topology only, so updating it never overrides these choices.",
+          "master": "Control EasyTier TUN separately",
+          "masterHint": "Off: follow TUN mode. On: override per outbound; unlisted outbounds are off",
+          "followsDefault": "Follows TUN mode",
+          "switchLabel": "{{name}} TUN",
+          "switchHint": "Create a host TUN (this machine, this profile only)",
+          "tunUnavailable": "TUN needs the system service or admin rights and is unavailable right now.",
+          "empty": "The active profile has no EasyTier outbounds.",
+          "scope": "Settings are stored per profile (a bundle uses its bundle uid); system-wide capture stays under TUN Mode / System Proxy on the home page."
+        }
+      }
+    }
   }
 }

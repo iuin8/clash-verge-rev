@@ -9,8 +9,7 @@
         "rules": "Kurallar",
         "logs": "Günlükler",
         "unlock": "Test",
-        "settings": "Ayarlar",
-        "openp2p": "OpenP2P"
+        "settings": "Ayarlar"
       },
       "menu": {
         "reorderMode": "Menü sıralama modu",

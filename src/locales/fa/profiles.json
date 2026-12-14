@@ -4,8 +4,7 @@
       "updateAll": "به‌روزرسانی همه پروفایل‌ها",
       "viewRuntimeConfig": "مشاهده پیکربندی زمان اجرا",
       "reactivate": "فعال‌سازی مجدد پروفایل‌ها",
-      "import": "وارد کردن",
-      "importOpenP2P": "Import OpenP2P YAML"
+      "import": "وارد کردن"
     },
     "batch": {
       "actions": {
@@ -38,8 +37,7 @@
         "readFailed": "خواندن پروفایل ناموفق بود",
         "reorderFailed": "تغییر ترتیب پروفایل‌ها ناموفق بود",
         "switchFailed": "تعویض پروفایل ناموفق بود",
-        "updateFailed": "به‌روزرسانی پروفایل ناموفق بود",
-        "openp2pBundleLimit": "یک بسته پروفایل می‌تواند فقط یک اشتراک OpenP2P داشته باشد."
+        "updateFailed": "به‌روزرسانی پروفایل ناموفق بود"
       },
       "notifications": {
         "importRetry": "Import failed, retrying with Clash proxy...",
@@ -107,8 +105,7 @@
         "noSchedule": "No schedule",
         "unknown": "Unknown",
         "autoUpdateDisabled": "Auto update disabled"
-      },
-      "openp2p": "OpenP2P"
+      }
     }
   },
   "modals": {

@@ -9,8 +9,7 @@
         "rules": "Normas",
         "logs": "Registros",
         "unlock": "Descubrir",
-        "settings": "Ajustes",
-        "openp2p": "OpenP2P"
+        "settings": "Ajustes"
       },
       "menu": {
         "reorderMode": "Menu reorder mode",
