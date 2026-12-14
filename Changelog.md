@@ -21,6 +21,28 @@
        scripts-workflow/group_platforms.sh regroups, --check verifies
      HTML comments are stripped by the update dialog's sanitizer and hidden on
      GitHub, so they never reach users. -->
+## v2.6.0-fa.0
+
+> [!IMPORTANT]
+> 这是基于上游 v2.6.0-rc 的个人 fork 版本。
+> Mihomo 内核：v1.19.35-fa.1214。
+> 本次同步保持 Profile Bundle 与 OpenP2P 行为不变；上游 locale 文件与上游的偏离归零。
+
+### 🐞 修复问题
+
+- 修复订阅的规则、代理组、节点编辑器快速连续操作时条目可能重复或错位
+- 修复订阅切换期间离开页面后，最后选择的订阅可能未生效
+- 修复订阅响应过大导致内存占用过高，限制单次下载为 4 MiB
+- 修复全局模式默认停在 `DIRECT` 或 `REJECT` 导致流量未经代理
+- 修复检测更新后又发布新版时，应用内更新失败
+- 修复手动「检查更新」时弹窗不显示版本号与说明的问题
+
+### 🚀 优化改进
+
+- Mihomo 内核升级至 v1.19.35
+- 优化设置页打开开销，布局设置弹窗首次打开时才加载图标
+- 优化连接、规则和日志页切换后保留筛选条件
+
 ## v2.5.10-fa.13
 
 > [!IMPORTANT]
@@ -144,7 +166,6 @@
 - 随应用打包的 alpha 内核继续使用本 fork 的发布资产，升级逻辑不再因 rolling tag 被静默跳过
 - Linux 暂只发布 DEB：当前 Tauri RPM bundler 不接受 `-fa.N` 版本号，避免发布不可安装的 RPM
 
-## v2.5.10
 ## v2.6.0
 
 - **Mihomo 内核升级至 v1.19.35**
