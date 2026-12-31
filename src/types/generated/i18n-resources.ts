@@ -8,7 +8,6 @@ export interface TranslationResources {
         badge: string
         conflicts: string
         members: string
-        primary: string
         refreshed: string
         refreshedUnknown: string
         stale: string
@@ -18,6 +17,8 @@ export interface TranslationResources {
           conflicts: string
           delete: string
           editMembers: string
+          moveDown: string
+          moveUp: string
           refresh: string
         }
         batch: {
@@ -41,11 +42,11 @@ export interface TranslationResources {
         }
         conflict: {
           groupIncompatible: string
-          groupMembersMalformed: string
-          groupReferenceMissing: string
-          primaryFieldMalformed: string
-          topLevelKeyIgnored: string
-          topLevelKeyKept: string
+          malformedField: string
+          nameRenamed: string
+          referenceDropped: string
+          ruleShadowed: string
+          topLevelConflict: string
           unknown: string
         }
         defaultName: string
@@ -54,7 +55,6 @@ export interface TranslationResources {
           members: string
           missing: string
           noConflicts: string
-          primary: string
           stale: string
           title: string
         }

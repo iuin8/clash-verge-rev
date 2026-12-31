@@ -40,7 +40,7 @@ pub const BUNDLE_UID: &str = "bundle-main";
 pub const BUNDLE_FILE: &str = "bundle-main.yaml";
 pub const BUNDLE_META_FILE: &str = "bundle-main.yaml";
 pub const BUNDLE_NAME: &str = "Profile Bundle";
-pub const META_VERSION: u32 = 1;
+pub const META_VERSION: u32 = 2;
 pub const MIN_MEMBERS: usize = 2;
 
 const GENERATED_HEADER: &str =
@@ -52,7 +52,7 @@ const GENERATED_HEADER: &str =
 #[serde(deny_unknown_fields)]
 pub struct BundleMeta {
     pub version: u32,
-    /// Ordered members; the first one is the base (primary) profile.
+    /// Ordered members from highest to lowest priority.
     pub members: Vec<String>,
     /// Member uid -> SHA-256 of the member file the bundle was generated from.
     #[serde(default)]
@@ -160,11 +160,10 @@ pub fn metadata_fingerprint_matches(meta: &BundleMeta) -> bool {
         && meta.members_sha256.as_str() == members_fingerprint(meta.version, &meta.members).as_str()
 }
 
-/// Policy: empty fingerprints are legacy (tolerated, refresh rewrites them); a
-/// non-empty mismatch is malformed/tampered and is refused (repair = delete the
-/// bundle), never silently upgraded.
+/// A missing or mismatched fingerprint is untrusted and refused; the repair path
+/// is deleting the bundle.
 pub fn metadata_trusted(meta: &BundleMeta) -> bool {
-    meta.members_sha256.is_empty() || metadata_fingerprint_matches(meta)
+    meta.version == META_VERSION && metadata_fingerprint_matches(meta)
 }
 
 pub fn parse_meta(text: &str) -> Result<BundleMeta> {
@@ -180,7 +179,7 @@ pub fn serialize_meta(meta: &BundleMeta) -> Result<std::string::String> {
 pub fn validate_meta(meta: &BundleMeta) -> Result<()> {
     if meta.version != META_VERSION {
         bail!(
-            "unsupported bundle metadata version {} (expected {META_VERSION})",
+            "unsupported bundle metadata version {} (expected {META_VERSION}); delete the bundle to repair",
             meta.version
         );
     }
@@ -339,7 +338,7 @@ pub async fn generate(profiles: &IProfiles, members: &[String]) -> Result<Genera
             .await
             .with_context(|| format!("failed to read bundle member '{uid}'"))?;
         sources.insert(uid.clone(), sha256_hex(&bytes));
-        let mapping = help::read_mapping(&path)
+        let mapping = help::parse_mapping_bytes_async(bytes, path)
             .await
             .with_context(|| format!("failed to parse bundle member '{uid}'"))?;
         configs.push(mapping);
@@ -370,8 +369,7 @@ pub async fn is_stale(profiles: &IProfiles, meta: &BundleMeta) -> Result<bool> {
     if profiles.get_item(BUNDLE_UID).is_err() {
         return Ok(true);
     }
-    // Legacy metadata without a fingerprint must be refreshed first so the next
-    // apply can bind a trusted member list; tampered fingerprints stay stale too.
+    // A missing or mismatched member/order fingerprint is never fresh.
     if !metadata_fingerprint_matches(meta) {
         return Ok(true);
     }
@@ -433,7 +431,7 @@ pub async fn refresh(profiles: &IProfiles, force: bool, allow_unvalidated: bool)
         return Ok(None);
     };
     if !metadata_trusted(&meta) {
-        bail!("bundle metadata member/order fingerprint mismatch; recreate the bundle");
+        bail!("bundle metadata member/order fingerprint is missing or does not match; delete the bundle to repair");
     }
     if !force && !is_stale(profiles, &meta).await? {
         multi_merge::publish_conflicts(meta.conflicts.clone());

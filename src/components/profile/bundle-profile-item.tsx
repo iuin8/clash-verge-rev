@@ -133,15 +133,6 @@ const BundleProfileItemBase = (props: BundleProfileItemProps) => {
             count: view?.members.length ?? 0,
           })}
         </Typography>
-        <Typography
-          noWrap
-          sx={{ fontSize: 14, ml: 'auto', maxWidth: '60%' }}
-          title={view?.members[0]?.name}
-        >
-          {t('bundle.components.primary', {
-            name: view?.members[0]?.name ?? '-',
-          })}
-        </Typography>
       </Box>
       <Box sx={{ ...boxStyle, fontSize: 12, gap: 1 }}>
         <span style={{ whiteSpace: 'nowrap' }}>

@@ -160,8 +160,7 @@ async fn delete_profile_with_bundle(index: String) -> CmdResult {
     let profile_write_guard = PROFILE_WRITE_LOCK.lock().await;
     let profiles = Config::profiles().await;
 
-    // Legacy empty-fingerprint metadata is tolerated for prune/upgrade; a
-    // malformed/tampered non-empty fingerprint is skipped (repair = delete bundle).
+    // Untrusted metadata is skipped for prune; deleting the bundle is the repair path.
     let bundle_meta = resolve_bundle_meta_for_delete(crate::config::bundle::load_meta().await, deleting_bundle)
         .filter(|meta| {
             let trusted = crate::config::bundle::metadata_trusted(meta);
@@ -169,7 +168,7 @@ async fn delete_profile_with_bundle(index: String) -> CmdResult {
                 logging!(
                     error,
                     Type::Cmd,
-                    "bundle metadata member/order fingerprint mismatch; skipping bundle prune (recreate or delete the bundle to repair)"
+                    "bundle metadata member/order fingerprint is missing or does not match; skipping bundle prune (delete the bundle to repair)"
                 );
             }
             trusted

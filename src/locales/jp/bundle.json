@@ -10,16 +10,18 @@
       "editMembers": "メンバーを編集",
       "conflicts": "競合",
       "refresh": "バンドルを更新",
-      "delete": "バンドルを削除"
+      "delete": "バンドルを削除",
+      "moveUp": "{{name}} を上へ移動",
+      "moveDown": "{{name}} を下へ移動"
     },
     "confirm": {
       "create": {
         "title": "プロファイルバンドルを作成しますか？",
-        "message": "選択したプロファイルを以下の順序で 1 つの生成プロファイルに結合します。"
+        "message": "選択したプロファイルを以下の優先度（高→低）の順で 1 つの生成プロファイルに結合します。"
       },
       "overwrite": {
         "title": "プロファイルバンドルを更新しますか？",
-        "message": "バンドルのメンバーと順序を次に置き換えます:"
+        "message": "バンドルのメンバーと優先順位（高→低）を次に置き換えます:"
       },
       "delete": {
         "title": "プロファイルバンドルを削除しますか？",
@@ -34,8 +36,7 @@
     },
     "details": {
       "title": "プロファイルバンドル",
-      "members": "メンバーの順序",
-      "primary": "ベース",
+      "members": "優先度（高→低）",
       "conflicts": "競合",
       "noConflicts": "競合は報告されていません。",
       "stale": "生成後にメンバーが変更されました。更新して再生成してください。",
@@ -50,19 +51,18 @@
       "deleted": "プロファイルバンドルを削除しました。"
     },
     "conflict": {
-      "primaryFieldMalformed": "{{source}} の {{field}} フィールドが無効なため、マージ時に置き換えました。",
-      "groupMembersMalformed": "グループ {{name}}（{{source}}）のメンバーリストが無効なため、マージ時に置き換えました。",
-      "groupIncompatible": "{{source}} のグループ {{name}} は、互換性のない設定でプライマリプロファイルに既に存在するため、既存のグループを保持しました。",
-      "topLevelKeyKept": "{{source}} のキー {{name}} はプライマリプロファイルに既に存在するため、プライマリの値を保持しました。",
-      "topLevelKeyIgnored": "{{source}} のキー {{name}} はマージされません。このキーはプライマリプロファイルでのみ定義できます。",
-      "groupReferenceMissing": "グループ {{source}} が存在しないプロキシ/プロバイダー/グループ {{name}} を参照しているため、参照を削除しました。",
+      "malformedField": "{{source}} の {{field}}（{{name}}）が無効なため、マージ時にスキップしました。",
+      "topLevelConflict": "{{source}} のトップレベル {{name}} がより優先度の高いメンバーと競合したため、優先度の高い値を保持しました。",
+      "groupIncompatible": "{{source}} のグループ {{name}} は、設定が互換性のないより優先度の高いグループと競合したため、優先度の高いグループを保持しました。",
+      "nameRenamed": "{{source}}：{{field}} の {{name}} は名前の競合を避けるため名前を変更しました。",
+      "referenceDropped": "{{source}}：{{field}} の存在しない参照 {{name}} を削除しました。",
+      "ruleShadowed": "{{source}} のルールが {{name}} のルールを遮蔽しています（{{field}}）。",
       "unknown": "{{source}} の {{name}} で不明なマージ競合が発生しました（{{field}}）。"
     }
   },
   "components": {
     "badge": "バンドル",
     "members": "メンバー: {{count}}",
-    "primary": "ベース: {{name}}",
     "conflicts": "競合: {{count}}",
     "stale": "要更新",
     "refreshed": "{{time}}に更新",

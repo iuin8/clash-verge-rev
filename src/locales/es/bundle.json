@@ -10,16 +10,18 @@
       "editMembers": "Editar miembros",
       "conflicts": "Conflictos",
       "refresh": "Actualizar paquete",
-      "delete": "Eliminar paquete"
+      "delete": "Eliminar paquete",
+      "moveUp": "Mover {{name}} hacia arriba",
+      "moveDown": "Mover {{name}} hacia abajo"
     },
     "confirm": {
       "create": {
         "title": "¿Crear paquete de perfiles?",
-        "message": "Los perfiles seleccionados se combinarán en el siguiente orden en un perfil generado."
+        "message": "Los perfiles seleccionados se combinarán en un perfil generado en el siguiente orden de prioridad (alta → baja)."
       },
       "overwrite": {
         "title": "¿Actualizar paquete de perfiles?",
-        "message": "Los miembros y el orden del paquete se reemplazarán por:"
+        "message": "Los miembros y el orden de prioridad (alta → baja) del paquete se reemplazarán por:"
       },
       "delete": {
         "title": "¿Eliminar paquete de perfiles?",
@@ -34,8 +36,7 @@
     },
     "details": {
       "title": "Paquete de perfiles",
-      "members": "Orden de miembros",
-      "primary": "Base",
+      "members": "Prioridad (alta → baja)",
       "conflicts": "Conflictos",
       "noConflicts": "No se informaron conflictos.",
       "stale": "Los miembros cambiaron desde que se generó el paquete. Actualízalo para regenerarlo.",
@@ -50,19 +51,18 @@
       "deleted": "Paquete de perfiles eliminado."
     },
     "conflict": {
-      "primaryFieldMalformed": "El campo {{field}} de {{source}} no es válido y se reemplazó durante la combinación.",
-      "groupMembersMalformed": "La lista de miembros del grupo {{name}} ({{source}}) no es válida y se reemplazó durante la combinación.",
-      "groupIncompatible": "El grupo {{name}} de {{source}} ya existe en el perfil principal con ajustes incompatibles; se mantuvo el grupo existente.",
-      "topLevelKeyKept": "La clave {{name}} de {{source}} ya existe en el perfil principal; se mantuvo el valor principal.",
-      "topLevelKeyIgnored": "La clave {{name}} de {{source}} no se combina; solo el perfil principal puede definirla.",
-      "groupReferenceMissing": "El grupo {{source}} hace referencia a un proxy/proveedor/grupo inexistente {{name}}; se descartó la referencia.",
+      "malformedField": "El campo {{field}} en {{source}} ({{name}}) no es válido; el valor mal formado se omitió durante la combinación.",
+      "topLevelConflict": "El valor de nivel superior {{name}} de {{source}} entra en conflicto con un miembro de mayor prioridad; se mantuvo el valor de mayor prioridad.",
+      "groupIncompatible": "El grupo {{name}} de {{source}} entra en conflicto con un grupo de mayor prioridad con ajustes incompatibles; se mantuvo el grupo de mayor prioridad.",
+      "nameRenamed": "{{source}}: la entrada {{name}} de {{field}} se renombró para evitar un conflicto de nombres.",
+      "referenceDropped": "{{source}}: se descartó la referencia inexistente {{name}} en {{field}}.",
+      "ruleShadowed": "Las reglas de {{source}} ocultan las reglas de {{name}} ({{field}}).",
       "unknown": "Se produjo un conflicto de combinación desconocido para {{name}} en {{source}} ({{field}})."
     }
   },
   "components": {
     "badge": "Paquete",
     "members": "Miembros: {{count}}",
-    "primary": "Base: {{name}}",
     "conflicts": "Conflictos: {{count}}",
     "stale": "Desactualizado",
     "refreshed": "Actualizado {{time}}",

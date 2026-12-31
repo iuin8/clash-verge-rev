@@ -1,0 +1,34 @@
+{
+  "rules": [
+    {
+      "path": "**/src-tauri/src/enhance/multi_merge.rs",
+      "merge_system_rule": true,
+      "rule": "Profile Bundle fork invariants (multi_merge):\n- `members` order is a single priority order, highest to lowest. Members are equal: no primary/base/supplement role, no prepend/reverse priority. Rules, proxies, groups, providers, top-level fields, conflict winners and rename ownership must all follow this one direction.\n- Rename tables must be typed per namespace (policy, proxy-provider, rule-provider); never share one map across namespaces. Generated names must be globally unique in their namespace, avoid current-member originals and reserved built-ins, and record `NameRenamed` conflicts.\n- Reference rewriting/validation must cover every mihomo consumer: rule targets, RULE-SET providers (case-insensitive/trim and logical AND/OR/NOT/SUB-RULE nesting), SUB-RULE/sub-rules, proxy `dialer-proxy`/`detour`, proxy-provider `proxy`/`dialer-proxy`/`override.dialer-proxy`/inline `payload[].dialer-proxy`, rule-provider `proxy`, DNS `nameserver-policy`/`proxy-server-nameserver-policy` rule-set keys, `fake-ip-filter` (legacy `geosite:`/`rule-set:` AND rule mode), sniffer rule-set lists, `ntp.dialer-proxy`, `tunnels[].proxy`, group `empty-fallback`, and ONLY the explicit mihomo schema paths for `listeners[]` (never arbitrary keys such as `users` or SNI names).\n- Namespace rules: policy names (proxies+groups) share uniqueness; GLOBAL is an implicit group users may explicitly define (preserve explicit group, rename user proxy named GLOBAL); group member references to GLOBAL require an explicit GLOBAL group; `empty-fallback` forbids groups/GLOBAL; runtime rule/DNS/provider/listener/tunnel references accept implicit GLOBAL.\n- Malformed input is skipped with `MalformedField` conflicts (never coerced to empty strings or retained in invalid shapes). Final integrity cleanup must yield a config loadable by mihomo: missing references removed with `ReferenceDropped`, group/dialer cycles broken deterministically, empty groups removed with include-all bookkeeping, and no silent field drop.\n- Rule shadowing: detect terminal MATCH and same normalized matcher/params (including SUB-RULE target); do not reorder rules silently. Every behavior has focused regression tests, plus real `mihomo -t` on generated 3+ member configs.\n- mihomo semantics for cleanup: DNS server `#` fragments are NOT always policies — `RULES` (respect-rules) and unknown non-policy tokens (interface names) are legal; only fragments naming policies actually removed by this merge may be dropped. classical rule-provider inline `payload` uses ParseRulePayload(rule,false): a third/extra segment is ignored params, never a policy target; do not validate or drop rules because of an unknown third segment (RULE-SET provider refs inside payload still follow the rule-provider namespace)."
+    },
+    {
+      "path": "**/src-tauri/src/enhance/multi_merge/**",
+      "merge_system_rule": true,
+      "rule": "Profile Bundle fork invariants (multi_merge modules):\n- Priority is a single high→low member order; no primary/base/supplement/prepend semantics anywhere. All merge steps must append/merge in order.\n- Typed renames per namespace; unique names; rewrite all typed references before final integrity cleanup. Never rewrite arbitrary mapping keys (e.g. listener `users` map keys or SNI names that happen to be `proxy`); only explicit mihomo schema paths.\n- Cover all reference points: rules target/RULE-SET/SUB-RULE, sub-rules, dialer-proxy/detour, proxy-provider proxy/dialer-proxy/override.dialer-proxy/inline payload, rule-provider proxy, DNS rule-set keys/fake-ip-filter (legacy geosite/rule-set + rule mode), sniffer, ntp, tunnels, listeners explicit paths, group proxies/use/empty-fallback.\n- Cleanup must be deterministic and mihomo-loadable: missing refs dropped with `ReferenceDropped`, cycles (group, dialer, sub-rule) broken, empty groups removed unless include-all/include-all-proxies (include-all-providers only with actual providers), GLOBAL semantics split between explicit group/implicit runtime refs/empty-fallback ban.\n- Malformed values never coerce to empty string; report `MalformedField` and skip. Keep conflicts structured and tests updated for every edge.\n- mihomo semantics for cleanup: DNS server `#` fragments are NOT always policies — `RULES` (respect-rules) and unknown non-policy tokens (interface names) are legal; only fragments naming policies actually removed by this merge may be dropped. classical rule-provider inline `payload` uses ParseRulePayload(rule,false): a third/extra segment is ignored params, never a policy target; do not validate or drop rules because of an unknown third segment (RULE-SET provider refs inside payload still follow the rule-provider namespace)."
+    },
+    {
+      "path": "**/src-tauri/src/config/bundle*.rs",
+      "merge_system_rule": true,
+      "rule": "Profile Bundle metadata contract: `META_VERSION = 2` means single priority order (members high→low). Do not add v1 compatibility/migration branches or legacy empty-fingerprint tolerance without an explicit user decision. Validate version and non-empty matching member/source/generated fingerprints; keep generated→meta write order, artifact snapshot/restore rollback, validation gate, and `validated` only after apply. Parse each member file from bytes read once (no double read/TOCTOU)."
+    },
+    {
+      "path": "**/src-tauri/src/config/bundle/**",
+      "merge_system_rule": true,
+      "rule": "Profile Bundle lifecycle invariants: no v1 metadata compatibility path; unsupported versions must fail clearly with delete-bundle repair path. Keep rollback of artifacts on profiles-save failure, single-read member parsing, and freshness based on source/generated fingerprints. Do not introduce silent migration/transitional compatibility layers."
+    },
+    {
+      "path": "**/src/components/profile/bundle-*.tsx",
+      "merge_system_rule": true,
+      "rule": "Profile Bundle UI invariants: the ordered member list is priority high→low. Do not show Base/primary/fallback roles or special-case members[0]. Keep explicit priority draft order; toggling selection must not reorder existing members; new members append; move up/down controls must be accessible and submit ordered uids. Keep all 14 locale conflict keys in sync with Rust ConflictCode."
+    },
+    {
+      "path": "**/src/components/profile/use-profile-bundle.ts",
+      "merge_system_rule": true,
+      "rule": "Profile Bundle priority state invariants: explicit ordered UID draft is the source of truth; edit initializes from view.members order; selection changes never reorder existing members; new selections append; confirm submits the ordered UID list; dialog diff uses the same order. No Base/primary semantics; keep conflictMessage keyed to Rust ConflictCode."
+    }
+  ]
+}

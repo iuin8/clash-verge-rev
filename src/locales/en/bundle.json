@@ -10,16 +10,18 @@
       "editMembers": "Edit members",
       "conflicts": "Conflicts",
       "refresh": "Refresh bundle",
-      "delete": "Delete bundle"
+      "delete": "Delete bundle",
+      "moveUp": "Move up {{name}}",
+      "moveDown": "Move down {{name}}"
     },
     "confirm": {
       "create": {
         "title": "Create profile bundle?",
-        "message": "The selected profiles will be combined in the order below into one generated profile."
+        "message": "The selected profiles will be merged into one generated profile in the priority order below, from highest to lowest."
       },
       "overwrite": {
         "title": "Update profile bundle?",
-        "message": "The bundle members and order will be replaced with:"
+        "message": "The bundle members and their priority order, from highest to lowest, will be replaced with:"
       },
       "delete": {
         "title": "Delete profile bundle?",
@@ -34,8 +36,7 @@
     },
     "details": {
       "title": "Profile bundle",
-      "members": "Ordered members",
-      "primary": "Base",
+      "members": "Priority (high → low)",
       "conflicts": "Conflicts",
       "noConflicts": "No conflicts were reported.",
       "stale": "Members changed since the bundle was generated. Refresh it to regenerate.",
@@ -50,19 +51,18 @@
       "deleted": "Profile bundle deleted."
     },
     "conflict": {
-      "primaryFieldMalformed": "Invalid {{field}} field in {{source}}; it was replaced during merge.",
-      "groupMembersMalformed": "Invalid member list in group {{name}} ({{source}}); it was replaced during merge.",
-      "groupIncompatible": "Group {{name}} from {{source}} already exists in the primary profile with incompatible settings; the existing group was kept.",
-      "topLevelKeyKept": "Key {{name}} from {{source}} already exists in the primary profile; the primary value was kept.",
-      "topLevelKeyIgnored": "Key {{name}} from {{source}} is not merged; only the primary profile may define it.",
-      "groupReferenceMissing": "Group {{source}} references a missing proxy/provider/group {{name}}; the reference was dropped.",
+      "malformedField": "Invalid {{field}} in {{source}} ({{name}}); the malformed value was skipped during merge.",
+      "topLevelConflict": "Top-level value {{name}} from {{source}} conflicts with a higher-priority member; the higher-priority value was kept.",
+      "groupIncompatible": "Group {{name}} from {{source}} conflicts with a higher-priority group with incompatible settings; the higher-priority group was kept.",
+      "nameRenamed": "{{source}}: {{field}} entry {{name}} was renamed to avoid a name conflict.",
+      "referenceDropped": "{{source}}: missing reference {{name}} in {{field}} was dropped.",
+      "ruleShadowed": "Rules from {{source}} shadow rules from {{name}} ({{field}}).",
       "unknown": "An unexpected merge conflict occurred for {{name}} in {{source}} ({{field}})."
     }
   },
   "components": {
     "badge": "Bundle",
     "members": "Members: {{count}}",
-    "primary": "Base: {{name}}",
     "conflicts": "Conflicts: {{count}}",
     "stale": "Stale",
     "refreshed": "Refreshed {{time}}",

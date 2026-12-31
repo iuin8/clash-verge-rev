@@ -28,13 +28,20 @@ fn meta(members: &[&str]) -> BundleMeta {
 
 #[test]
 fn metadata_is_strict_and_versioned() {
-    assert!(parse_meta("version: 1\nmembers: [a, b]\n").is_ok());
+    assert!(parse_meta("version: 2\nmembers: [a, b]\n").is_ok());
     assert!(
-        parse_meta("version: 1\nmembers: [a, b]\nunknown: true\n").is_err(),
+        parse_meta("version: 2\nmembers: [a, b]\nunknown: true\n").is_err(),
         "unknown keys must be rejected so a typo cannot change the member list"
     );
-    assert!(parse_meta("version: 2\nmembers: [a, b]\n").is_err());
-    assert!(parse_meta("version: 1\nmembers: [a]\n").is_err());
+    let error = parse_meta("version: 1\nmembers: [a, b]\n").expect_err("v1 metadata is unsupported");
+    let message = format!("{error:#}");
+    assert!(
+        message.contains("unsupported bundle metadata version 1 (expected 2)")
+            && message.contains("delete the bundle to repair"),
+        "{message}"
+    );
+    assert!(parse_meta("version: 3\nmembers: [a, b]\n").is_err());
+    assert!(parse_meta("version: 2\nmembers: [a]\n").is_err());
 }
 
 #[test]
@@ -309,6 +316,7 @@ fn metadata_fingerprint_detects_member_or_order_tampering() {
     let mut current = meta(&["a", "b"]);
     current.members_sha256 = members_fingerprint(current.version, &current.members);
     assert!(metadata_fingerprint_matches(&current));
+    assert!(metadata_trusted(&current));
 
     current.members.swap(0, 1);
     assert!(
@@ -322,11 +330,42 @@ fn metadata_fingerprint_detects_member_or_order_tampering() {
     assert!(!metadata_fingerprint_matches(&current));
 
     current.members_sha256 = String::new();
-    assert!(!metadata_fingerprint_matches(&current), "legacy metadata is stale");
+    assert!(!metadata_fingerprint_matches(&current));
+    assert!(!metadata_trusted(&current), "empty fingerprints are untrusted");
+
+    let mut legacy_version = meta(&["a", "b"]);
+    legacy_version.version = 1;
+    legacy_version.members_sha256 = members_fingerprint(legacy_version.version, &legacy_version.members);
+    assert!(metadata_fingerprint_matches(&legacy_version));
     assert!(
-        metadata_trusted(&current),
-        "empty fingerprints are legacy, not tampered"
+        !metadata_trusted(&legacy_version),
+        "unsupported metadata versions are never trusted"
     );
+}
+
+#[test]
+fn member_parsing_preserves_short_ids_and_applies_merge_keys() {
+    use std::path::Path;
+
+    let yaml = b"defaults: &defaults\n  type: ss\n  port: 443\nproxies:\n  - <<: *defaults\n    name: a\n    reality-opts:\n      short-id: 1234e123\n";
+    let mapping = crate::utils::help::parse_mapping_bytes(yaml, Path::new("member.yaml")).expect("member parses");
+    let proxy = mapping
+        .get("proxies")
+        .and_then(serde_yaml_ng::Value::as_sequence)
+        .and_then(|proxies| proxies.first())
+        .and_then(serde_yaml_ng::Value::as_mapping)
+        .expect("proxy mapping");
+    assert_eq!(
+        proxy.get("type").and_then(serde_yaml_ng::Value::as_str),
+        Some("ss"),
+        "merge keys must be applied"
+    );
+    let short_id = proxy
+        .get("reality-opts")
+        .and_then(serde_yaml_ng::Value::as_mapping)
+        .and_then(|opts| opts.get("short-id"))
+        .and_then(serde_yaml_ng::Value::as_str);
+    assert_eq!(short_id, Some("1234e123"), "numeric-looking short-id must stay text");
 }
 
 #[test]

@@ -10,16 +10,18 @@
       "editMembers": "Mitglieder bearbeiten",
       "conflicts": "Konflikte",
       "refresh": "Bündel aktualisieren",
-      "delete": "Bündel löschen"
+      "delete": "Bündel löschen",
+      "moveUp": "{{name}} nach oben verschieben",
+      "moveDown": "{{name}} nach unten verschieben"
     },
     "confirm": {
       "create": {
         "title": "Profilbündel erstellen?",
-        "message": "Die ausgewählten Profile werden in der folgenden Reihenfolge zu einem generierten Profil zusammengeführt."
+        "message": "Die ausgewählten Profile werden in der folgenden Prioritätsreihenfolge (hoch → niedrig) zu einem generierten Profil zusammengeführt."
       },
       "overwrite": {
         "title": "Profilbündel aktualisieren?",
-        "message": "Mitglieder und Reihenfolge des Bündels werden ersetzt durch:"
+        "message": "Mitglieder und Prioritätsreihenfolge (hoch → niedrig) des Bündels werden ersetzt durch:"
       },
       "delete": {
         "title": "Profilbündel löschen?",
@@ -34,8 +36,7 @@
     },
     "details": {
       "title": "Profilbündel",
-      "members": "Reihenfolge der Mitglieder",
-      "primary": "Basis",
+      "members": "Priorität (hoch → niedrig)",
       "conflicts": "Konflikte",
       "noConflicts": "Es wurden keine Konflikte gemeldet.",
       "stale": "Die Mitglieder haben sich seit der Generierung geändert. Aktualisieren Sie das Bündel.",
@@ -50,19 +51,18 @@
       "deleted": "Profilbündel gelöscht."
     },
     "conflict": {
-      "primaryFieldMalformed": "Das Feld {{field}} in {{source}} ist ungültig und wurde beim Zusammenführen ersetzt.",
-      "groupMembersMalformed": "Die Mitgliederliste der Gruppe {{name}} ({{source}}) ist ungültig und wurde beim Zusammenführen ersetzt.",
-      "groupIncompatible": "Die Gruppe {{name}} aus {{source}} existiert bereits im primären Profil mit inkompatiblen Einstellungen; die vorhandene Gruppe wurde beibehalten.",
-      "topLevelKeyKept": "Der Schlüssel {{name}} aus {{source}} existiert bereits im primären Profil; der primäre Wert wurde beibehalten.",
-      "topLevelKeyIgnored": "Der Schlüssel {{name}} aus {{source}} wird nicht zusammengeführt; nur das primäre Profil darf ihn definieren.",
-      "groupReferenceMissing": "Die Gruppe {{source}} verweist auf einen fehlenden Proxy/Provider/eine fehlende Gruppe {{name}}; der Verweis wurde entfernt.",
+      "malformedField": "Ungültiges {{field}} in {{source}} ({{name}}); der fehlerhafte Wert wurde beim Zusammenführen übersprungen.",
+      "topLevelConflict": "Der Top-Level-Wert {{name}} aus {{source}} steht im Konflikt mit einem Mitglied höherer Priorität; der Wert der höheren Priorität wurde beibehalten.",
+      "groupIncompatible": "Die Gruppe {{name}} aus {{source}} steht im Konflikt mit einer Gruppe höherer Priorität mit inkompatiblen Einstellungen; die Gruppe mit höherer Priorität wurde beibehalten.",
+      "nameRenamed": "{{source}}: {{field}}-Eintrag {{name}} wurde umbenannt, um einen Namenskonflikt zu vermeiden.",
+      "referenceDropped": "{{source}}: fehlender Verweis {{name}} in {{field}} wurde entfernt.",
+      "ruleShadowed": "Regeln aus {{source}} überlagern Regeln aus {{name}} ({{field}}).",
       "unknown": "Für {{name}} in {{source}} ist ein unbekannter Zusammenführungskonflikt aufgetreten ({{field}})."
     }
   },
   "components": {
     "badge": "Bündel",
     "members": "Mitglieder: {{count}}",
-    "primary": "Basis: {{name}}",
     "conflicts": "Konflikte: {{count}}",
     "stale": "Veraltet",
     "refreshed": "Aktualisiert {{time}}",

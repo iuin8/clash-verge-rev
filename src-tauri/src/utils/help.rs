@@ -33,18 +33,25 @@ pub async fn read_mapping(path: &Path) -> Result<Mapping> {
     let bytes = tokio::fs::read(path)
         .await
         .with_context(|| format!("failed to read the file \"{}\"", path.display()))?;
-    let yaml_str =
-        String::from_utf8(bytes).with_context(|| format!("failed to read the file \"{}\"", path.display()))?;
-    let label = path.to_path_buf();
+    parse_mapping_bytes_async(bytes, path.to_path_buf()).await
+}
 
+/// Parse profile YAML from bytes that were already read for hashing, so callers
+/// never read the same member file twice.
+pub async fn parse_mapping_bytes_async(bytes: Vec<u8>, path: PathBuf) -> Result<Mapping> {
     // Parsing a multi-megabyte profile is pure CPU; keep it off the async worker.
-    AsyncHandler::spawn_blocking(move || parse_mapping(yaml_str, label))
+    AsyncHandler::spawn_blocking(move || parse_mapping_bytes(&bytes, &path))
         .await
         .map_err(|join| anyhow!("yaml parse task failed: {join}"))?
 }
 
-fn parse_mapping(yaml_str: String, path: PathBuf) -> Result<Mapping> {
-    match parse_short_id_text(&yaml_str, &path) {
+pub fn parse_mapping_bytes(bytes: &[u8], path: &Path) -> Result<Mapping> {
+    let yaml = std::str::from_utf8(bytes).with_context(|| format!("failed to read the file \"{}\"", path.display()))?;
+    parse_mapping(yaml, path)
+}
+
+fn parse_mapping(yaml_str: &str, path: &Path) -> Result<Mapping> {
+    match parse_short_id_text(yaml_str, path) {
         Ok(mut val) => {
             val.apply_merge()
                 .with_context(|| format!("failed to apply merge \"{}\"", path.display()))?;
@@ -382,7 +389,7 @@ pub fn snapshot_path(original_path: &Path) -> Result<PathBuf> {
 mod tests {
     use super::{parse_mapping, parse_short_id_text};
     use serde_yaml_ng::Value;
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
 
     #[test]
     fn plain_short_id_stays_text() {
@@ -393,7 +400,7 @@ proxies:
       short-id: 1234e123
   - {name: b, reality-opts: {public-key: k, short-id: 0e5}}
 ";
-        let mapping = parse_mapping(profile.into(), PathBuf::from("profile.yaml")).expect("profile should parse");
+        let mapping = parse_mapping(profile, Path::new("profile.yaml")).expect("profile should parse");
         let output = serde_yaml_ng::to_string(&mapping).expect("mapping should serialize");
         assert!(output.contains("short-id: '1234e123'"), "{output}");
         assert!(output.contains("short-id: '0e5'"), "{output}");

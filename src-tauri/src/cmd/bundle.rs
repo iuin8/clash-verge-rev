@@ -223,7 +223,7 @@ pub async fn refresh_bundle() -> CmdResult<BundleRefreshReport> {
         if !bundle::metadata_trusted(&meta) {
             return Err(coded_error(
                 "BUNDLE_META_INVALID",
-                "bundle metadata member/order fingerprint mismatch; recreate the bundle",
+                "bundle metadata member/order fingerprint is missing or does not match; delete the bundle to repair",
             ));
         }
         remote_bundle_members(&meta, snapshot.items.as_deref().unwrap_or_default(), |uid| {

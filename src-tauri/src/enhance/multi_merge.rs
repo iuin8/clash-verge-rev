@@ -1,42 +1,52 @@
-use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::{Mapping, Value};
 
 mod groups;
 mod integrity;
+mod listeners;
+mod member;
+mod names;
+mod provider_refs;
 mod providers;
 mod proxies;
+mod refs;
+mod refs_cleanup;
 mod rules;
+mod shadow;
 mod top_level;
 
-use self::{
-    groups::merge_proxy_groups,
-    integrity::verify_reference_integrity,
-    providers::{merge_proxy_providers, merge_rule_providers},
-    proxies::merge_proxies,
-    rules::merge_rules,
-    top_level::log_top_level_key_conflicts,
-};
+/// Non-group policy names mihomo always resolves from its built-in table.
+pub(super) const BUILTIN_POLICY_NAMES: &[&str] =
+    &["DIRECT", "REJECT", "REJECT-DROP", "COMPATIBLE", "PASS", "PASS-RULE"];
+
+/// Implicit/global policy name. Explicit user-defined groups may use it, but
+/// user proxies/providers must still avoid taking it and generated names must
+/// not claim it.
+pub(super) const GLOBAL_POLICY_NAME: &str = "GLOBAL";
+
+/// `dns_dialer.go` checks this special token before resolving a policy name or
+/// interface, so it is never a policy reference.
+pub(super) const DNS_RESPECT_RULES: &str = "RULES";
 
 /// Stable identifiers for merge conflicts. The frontend maps these to localized
 /// messages; `reason` stays as the English fallback detail.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum ConflictCode {
-    /// A top-level field on the primary profile had the wrong YAML shape.
-    PrimaryFieldMalformed,
-    /// A group's existing `proxies`/`use` member list had the wrong YAML shape.
-    GroupMembersMalformed,
-    /// A supplementary group collides with an incompatible group on the primary.
+    /// A field or entry had an invalid YAML shape and was skipped.
+    MalformedField,
+    /// A top-level, deep-merge, or sub-rule value conflicted with a higher-priority member.
+    TopLevelConflict,
+    /// A group collided with a higher-priority group with incompatible settings.
     GroupIncompatible,
-    /// A supplementary top-level key collides and the primary value wins.
-    TopLevelKeyKept,
-    /// A supplementary top-level key is dropped because only the primary may define it.
-    TopLevelKeyIgnored,
-    /// A group references a proxy/provider/group that does not exist in the merged config.
-    GroupReferenceMissing,
+    /// An entry was renamed to a globally unique name after a name collision.
+    NameRenamed,
+    /// A reference was removed during namespace-level integrity cleanup.
+    ReferenceDropped,
+    /// A rule is shadowed by a terminal MATCH or an earlier identical matcher.
+    RuleShadowed,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -48,7 +58,7 @@ pub struct ConflictEntry {
     pub reason: String,
 }
 
-fn push_conflict(
+pub(super) fn push_conflict(
     conflicts: &mut Vec<ConflictEntry>,
     code: ConflictCode,
     field: &str,
@@ -65,117 +75,189 @@ fn push_conflict(
     });
 }
 
-/// 跨合并步骤共享的状态：renames 在 proxies/providers 步骤产出、在 groups/rules 步骤消费。
-struct MergeContext {
-    primary_name: String,
-    supp_name: String,
-    conflicts: Vec<ConflictEntry>,
-    renames: HashMap<String, String>,
+/// Per-member typed rename tables. Policy names (proxies + groups + builtins),
+/// proxy-providers, and rule-providers are separate reference namespaces.
+#[derive(Default)]
+pub(super) struct MemberRenames {
+    pub(super) policy: HashMap<String, String>,
+    pub(super) proxy_provider: HashMap<String, String>,
+    pub(super) rule_provider: HashMap<String, String>,
 }
 
-type MergeStep = fn(&mut MergeContext, &mut Mapping, &Mapping);
+pub(super) struct GroupEntry {
+    pub(super) value: Mapping,
+    pub(super) owner: String,
+}
 
-const MERGE_STEPS: &[MergeStep] = &[
-    merge_proxies,
-    merge_proxy_providers,
-    merge_rule_providers,
-    merge_proxy_groups,
-    merge_rules,
-    log_top_level_key_conflicts,
-];
+pub(super) struct RuleEntry {
+    pub(super) text: String,
+    pub(super) owner: String,
+    pub(super) info: rules::RuleInfo,
+}
 
-/// 命中 `renames` 则返回重命名后的名字，否则原样返回。
-fn renamed_target<'a>(renames: &'a HashMap<String, String>, name: &'a str) -> Cow<'a, str> {
-    if let Some(new_name) = renames.get(name) {
-        Cow::Borrowed(new_name.as_str())
-    } else {
-        Cow::Borrowed(name)
+pub(super) struct SubRuleEntry {
+    pub(super) name: String,
+    pub(super) owner: String,
+    pub(super) rules: Vec<RuleEntry>,
+}
+
+/// Accumulated result and namespace occupancy while members are processed once
+/// from highest to lowest priority.
+pub(super) struct MergeState {
+    pub(super) order: Vec<String>,
+    pub(super) order_seen: HashSet<String>,
+    pub(super) values: Mapping,
+    pub(super) value_owners: HashMap<String, String>,
+    pub(super) proxies: Vec<Mapping>,
+    pub(super) proxy_index: HashMap<String, usize>,
+    pub(super) groups: Vec<GroupEntry>,
+    pub(super) group_index: HashMap<String, usize>,
+    pub(super) proxy_providers: Vec<(String, Value)>,
+    pub(super) proxy_provider_index: HashMap<String, usize>,
+    pub(super) rule_providers: Vec<(String, Value)>,
+    pub(super) rule_provider_index: HashMap<String, usize>,
+    pub(super) rules: Vec<RuleEntry>,
+    pub(super) rule_texts: HashSet<String>,
+    pub(super) sub_rules: Vec<SubRuleEntry>,
+    pub(super) sub_rule_index: HashMap<String, usize>,
+    pub(super) conflicts: Vec<ConflictEntry>,
+    pub(super) proxies_present: bool,
+    pub(super) groups_present: bool,
+    pub(super) proxy_providers_present: bool,
+    pub(super) rule_providers_present: bool,
+    pub(super) rules_present: bool,
+    pub(super) sub_rules_present: bool,
+    pub(super) policy_names: HashSet<String>,
+    pub(super) proxy_provider_names: HashSet<String>,
+    pub(super) rule_provider_names: HashSet<String>,
+}
+
+impl MergeState {
+    fn new() -> Self {
+        Self {
+            order: Vec::new(),
+            order_seen: HashSet::new(),
+            values: Mapping::new(),
+            value_owners: HashMap::new(),
+            proxies: Vec::new(),
+            proxy_index: HashMap::new(),
+            groups: Vec::new(),
+            group_index: HashMap::new(),
+            proxy_providers: Vec::new(),
+            proxy_provider_index: HashMap::new(),
+            rule_providers: Vec::new(),
+            rule_provider_index: HashMap::new(),
+            rules: Vec::new(),
+            rule_texts: HashSet::new(),
+            sub_rules: Vec::new(),
+            sub_rule_index: HashMap::new(),
+            conflicts: Vec::new(),
+            proxies_present: false,
+            groups_present: false,
+            proxy_providers_present: false,
+            rule_providers_present: false,
+            rules_present: false,
+            sub_rules_present: false,
+            policy_names: BUILTIN_POLICY_NAMES.iter().map(|name| (*name).to_owned()).collect(),
+            proxy_provider_names: HashSet::new(),
+            rule_provider_names: HashSet::new(),
+        }
+    }
+
+    fn record_order(&mut self, key: &str) {
+        if self.order_seen.insert(key.to_owned()) {
+            self.order.push(key.to_owned());
+        }
     }
 }
 
-fn ensure_sequence_field<'a>(
-    base: &'a mut Mapping,
-    field: &str,
-    primary_name: &str,
-    conflicts: &mut Vec<ConflictEntry>,
-) -> &'a mut Vec<Value> {
-    let base_value = base
-        .entry(Value::String(field.into()))
-        .or_insert_with(|| Value::Sequence(vec![]));
-    if !matches!(base_value, Value::Sequence(_)) {
-        push_conflict(
-            conflicts,
-            ConflictCode::PrimaryFieldMalformed,
-            field,
-            "<top-level>",
-            primary_name,
-            "primary field has invalid shape; replaced during merge",
-        );
-        *base_value = Value::Sequence(vec![]);
-    }
-
-    let Value::Sequence(sequence) = base_value else {
-        unreachable!("sequence field should be normalized before merge")
-    };
-    sequence
-}
-
-fn ensure_mapping_field<'a>(
-    base: &'a mut Mapping,
-    field: &str,
-    primary_name: &str,
-    conflicts: &mut Vec<ConflictEntry>,
-) -> &'a mut Mapping {
-    let base_value = base
-        .entry(Value::String(field.into()))
-        .or_insert_with(|| Value::Mapping(Mapping::new()));
-    if !matches!(base_value, Value::Mapping(_)) {
-        push_conflict(
-            conflicts,
-            ConflictCode::PrimaryFieldMalformed,
-            field,
-            "<top-level>",
-            primary_name,
-            "primary field has invalid shape; replaced during merge",
-        );
-        *base_value = Value::Mapping(Mapping::new());
-    }
-
-    let Value::Mapping(mapping) = base_value else {
-        unreachable!("mapping field should be normalized before merge")
-    };
-    mapping
-}
-
-/// Merge an ordered list of YAML configs.
-/// Supplementary profiles can contribute proxies, proxy-providers, proxy-groups, rules, and rule-providers.
-/// All other top-level keys come from primary (index 0).
+/// Merge ordered profiles. Index 0 is the highest-priority member; every member
+/// is equal and contributes to every section in the same priority order.
 pub fn multi_profile_merge(configs: &[Mapping], names: &[&str]) -> (Mapping, Vec<ConflictEntry>) {
     if configs.is_empty() {
         return (Mapping::new(), vec![]);
     }
 
-    let mut base = configs[0].clone();
-    let primary_name = names.first().copied().unwrap_or("primary");
-    let mut all_conflicts: Vec<ConflictEntry> = vec![];
-
-    for (i, supp) in configs[1..].iter().enumerate() {
-        let supp_name = names.get(i + 1).copied().unwrap_or("unknown");
-        let mut ctx = MergeContext {
-            primary_name: primary_name.into(),
-            supp_name: supp_name.into(),
-            conflicts: vec![],
-            renames: HashMap::new(),
+    let mut state = MergeState::new();
+    for (index, config) in configs.iter().enumerate() {
+        let raw_name = names.get(index).copied().unwrap_or_default();
+        let member = if raw_name.trim().is_empty() {
+            format!("member {}", index + 1)
+        } else {
+            raw_name.trim().to_owned()
         };
-        for step in MERGE_STEPS {
-            step(&mut ctx, &mut base, supp);
-        }
-        all_conflicts.extend(ctx.conflicts);
+        member::process_member(&mut state, config, &member);
     }
+    integrity::cleanup(&mut state);
 
-    verify_reference_integrity(&mut base, &mut all_conflicts);
+    (build_output(&state), state.conflicts)
+}
 
-    (base, all_conflicts)
+fn build_output(state: &MergeState) -> Mapping {
+    let mut output = Mapping::new();
+    let mut emitted: HashSet<&str> = HashSet::new();
+    for key in &state.order {
+        if emitted.contains(key.as_str()) {
+            continue;
+        }
+        let value = match key.as_str() {
+            "proxies" if state.proxies_present => Some(Value::Sequence(
+                state.proxies.iter().cloned().map(Value::Mapping).collect(),
+            )),
+            "proxy-groups" if state.groups_present => Some(Value::Sequence(
+                state
+                    .groups
+                    .iter()
+                    .map(|group| Value::Mapping(group.value.clone()))
+                    .collect(),
+            )),
+            "proxy-providers" if state.proxy_providers_present => Some(Value::Mapping(
+                state
+                    .proxy_providers
+                    .iter()
+                    .map(|(name, value)| (Value::String(name.clone()), value.clone()))
+                    .collect(),
+            )),
+            "rule-providers" if state.rule_providers_present => Some(Value::Mapping(
+                state
+                    .rule_providers
+                    .iter()
+                    .map(|(name, value)| (Value::String(name.clone()), value.clone()))
+                    .collect(),
+            )),
+            "rules" if state.rules_present => Some(Value::Sequence(
+                state
+                    .rules
+                    .iter()
+                    .map(|rule| Value::String(rule.text.clone()))
+                    .collect(),
+            )),
+            "sub-rules" if state.sub_rules_present => Some(Value::Mapping(
+                state
+                    .sub_rules
+                    .iter()
+                    .map(|entry| {
+                        (
+                            Value::String(entry.name.clone()),
+                            Value::Sequence(
+                                entry
+                                    .rules
+                                    .iter()
+                                    .map(|rule| Value::String(rule.text.clone()))
+                                    .collect(),
+                            ),
+                        )
+                    })
+                    .collect(),
+            )),
+            _ => state.values.get(key).cloned(),
+        };
+        if let Some(value) = value {
+            output.insert(Value::String(key.clone()), value);
+            emitted.insert(key.as_str());
+        }
+    }
+    output
 }
 
 /// FORK: 最近一次配置生成得到的合并冲突快照（前端 ConflictViewer 读取）。

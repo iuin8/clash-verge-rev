@@ -2,255 +2,328 @@ use std::collections::{HashMap, HashSet};
 
 use serde_yaml_ng::{Mapping, Value};
 
-use super::{ConflictCode, ConflictEntry, MergeContext, ensure_sequence_field, push_conflict, renamed_target};
+use super::names::TakenNames;
+use super::{ConflictCode, ConflictEntry, GroupEntry, MemberRenames, MergeState, push_conflict};
 
-/// 重写 group 自身的 `proxies`/`use` 成员引用（用于全新 group，无需与 primary 合并）。
-fn rewrite_group_members(group: &mut Value, renames: &HashMap<String, String>) {
-    let Some(group_map) = group.as_mapping_mut() else {
-        return;
+pub(super) struct GroupInput {
+    pub(super) original_name: String,
+    pub(super) mapping: Mapping,
+}
+
+pub(super) enum GroupOp {
+    New(usize),
+    Existing { target: usize, incoming: Mapping },
+}
+
+pub(super) fn parse_member_groups(
+    config: &Mapping,
+    member: &str,
+    conflicts: &mut Vec<ConflictEntry>,
+) -> (bool, Vec<GroupInput>) {
+    let Some(value) = config.get("proxy-groups") else {
+        return (false, vec![]);
     };
-    for field in ["proxies", "use"] {
-        let Some(Value::Sequence(members)) = group_map.get_mut(field) else {
+    let Value::Sequence(sequence) = value else {
+        push_conflict(
+            conflicts,
+            ConflictCode::MalformedField,
+            "proxy-groups",
+            "<top-level>",
+            member,
+            "expected a sequence; field skipped",
+        );
+        return (false, vec![]);
+    };
+
+    let mut inputs = Vec::new();
+    for (index, item) in sequence.iter().enumerate() {
+        let label = format!("entry {}", index + 1);
+        let Some(mapping) = item.as_mapping() else {
+            push_conflict(
+                conflicts,
+                ConflictCode::MalformedField,
+                "proxy-groups",
+                label,
+                member,
+                "group entry is not a mapping; skipped",
+            );
             continue;
         };
-        for member in members.iter_mut() {
-            if let Some(name) = member.as_str() {
-                let resolved = renamed_target(renames, name);
-                if resolved != name {
-                    *member = Value::String(resolved.into_owned());
+        let Some(name) = mapping.get("name").and_then(Value::as_str) else {
+            push_conflict(
+                conflicts,
+                ConflictCode::MalformedField,
+                "proxy-groups",
+                label,
+                member,
+                "group entry has no string name; skipped",
+            );
+            continue;
+        };
+        if name.trim().is_empty() {
+            push_conflict(
+                conflicts,
+                ConflictCode::MalformedField,
+                "proxy-groups",
+                label,
+                member,
+                "group entry has an empty name; skipped",
+            );
+            continue;
+        }
+
+        let mut normalized = mapping.clone();
+        for field in ["proxies", "use"] {
+            let Some(field_value) = normalized.get(field).cloned() else {
+                continue;
+            };
+            match field_value {
+                Value::Sequence(members) => {
+                    let mut kept = Vec::with_capacity(members.len());
+                    for member_item in &members {
+                        match member_item.as_str() {
+                            Some(member_name) if !member_name.trim().is_empty() => {
+                                kept.push(Value::String(member_name.to_owned()));
+                            }
+                            Some(_) => push_conflict(
+                                conflicts,
+                                ConflictCode::MalformedField,
+                                "proxy-groups",
+                                name,
+                                member,
+                                format!("empty member in `{field}` skipped"),
+                            ),
+                            None => push_conflict(
+                                conflicts,
+                                ConflictCode::MalformedField,
+                                "proxy-groups",
+                                name,
+                                member,
+                                format!("non-string member in `{field}` skipped"),
+                            ),
+                        }
+                    }
+                    normalized.insert(Value::String(field.into()), Value::Sequence(kept));
+                }
+                _ => {
+                    push_conflict(
+                        conflicts,
+                        ConflictCode::MalformedField,
+                        "proxy-groups",
+                        name,
+                        member,
+                        format!("`{field}` is not a sequence; treated as empty"),
+                    );
+                    normalized.remove(field);
                 }
             }
         }
+        if let Some(fallback) = normalized.get("empty-fallback").cloned()
+            && !matches!(fallback, Value::String(_))
+        {
+            push_conflict(
+                conflicts,
+                ConflictCode::MalformedField,
+                "proxy-groups",
+                name,
+                member,
+                "`empty-fallback` is not a string; field removed",
+            );
+            normalized.remove("empty-fallback");
+        }
+        inputs.push(GroupInput {
+            original_name: name.to_owned(),
+            mapping: normalized,
+        });
+    }
+    (true, inputs)
+}
+
+fn rewrite_empty_fallback(mapping: &mut Mapping, policy: &std::collections::HashMap<String, String>) {
+    let Some(Value::String(target)) = mapping.get("empty-fallback").cloned() else {
+        return;
+    };
+    if target.is_empty() {
+        return;
+    }
+    if let Some(new_name) = policy.get(&target)
+        && new_name != &target
+    {
+        mapping.insert(Value::String("empty-fallback".into()), Value::String(new_name.clone()));
     }
 }
 
-fn filtered_group_settings(mapping: &Mapping) -> Mapping {
+fn group_settings(mapping: &Mapping) -> Mapping {
     mapping
         .iter()
-        .filter(|(key, _)| {
-            let field = key.as_str();
-            field != Some("proxies") && field != Some("use")
-        })
+        .filter(|(key, _)| !matches!(key.as_str(), Some("name" | "proxies" | "use")))
         .map(|(key, value)| (key.clone(), value.clone()))
         .collect()
 }
 
-fn merge_group_member_list(
-    renames: &HashMap<String, String>,
-    existing_map: &mut Mapping,
-    incoming_map: &Mapping,
-    field: &str,
-    group_name: &str,
-    primary_name: &str,
-    conflicts: &mut Vec<ConflictEntry>,
-) {
-    let supp_members: Vec<Value> = incoming_map
-        .get(field)
-        .and_then(|v| v.as_sequence())
-        .cloned()
-        .unwrap_or_default();
-    if supp_members.is_empty() {
-        return;
-    }
-
-    let existing_members = existing_map
-        .entry(Value::String(field.into()))
-        .or_insert_with(|| Value::Sequence(vec![]));
-    if !matches!(existing_members, Value::Sequence(_)) {
-        push_conflict(
-            conflicts,
-            ConflictCode::GroupMembersMalformed,
-            "proxy-groups",
-            group_name,
-            primary_name,
-            format!("existing group has invalid `{field}` members; replaced during merge"),
-        );
-        *existing_members = Value::Sequence(vec![]);
-    }
-
-    let Value::Sequence(existing_seq) = existing_members else {
-        unreachable!("group member field should be normalized before merge")
-    };
-    let mut seen_members: HashSet<String> = existing_seq
-        .iter()
-        .filter_map(|v| v.as_str().map(String::from))
-        .collect();
-    let mut members_to_prepend: Vec<Value> = vec![];
-    for member in &supp_members {
-        let member_name = member.as_str().unwrap_or("");
-        let resolved = renamed_target(renames, member_name);
-        if seen_members.insert(resolved.to_string()) {
-            members_to_prepend.push(Value::String(resolved.into_owned()));
-        }
-    }
-    for item in members_to_prepend.into_iter().rev() {
-        existing_seq.insert(0, item);
-    }
-}
-
-fn merge_group_members(
-    renames: &HashMap<String, String>,
-    existing_group: &mut Value,
-    incoming_group: &Value,
-    primary_name: &str,
-    conflicts: &mut Vec<ConflictEntry>,
-) {
-    let Some(existing_map) = existing_group.as_mapping_mut() else {
-        return;
-    };
-    let Some(incoming_map) = incoming_group.as_mapping() else {
-        return;
-    };
-
-    let group_name = existing_map
-        .get("name")
-        .and_then(Value::as_str)
-        .or_else(|| incoming_map.get("name").and_then(Value::as_str))
-        .unwrap_or("")
-        .to_string();
-
-    merge_group_member_list(
-        renames,
-        existing_map,
-        incoming_map,
-        "proxies",
-        &group_name,
-        primary_name,
-        conflicts,
-    );
-    merge_group_member_list(
-        renames,
-        existing_map,
-        incoming_map,
-        "use",
-        &group_name,
-        primary_name,
-        conflicts,
-    );
-}
-
-fn has_non_empty_group_members(mapping: &Mapping, field: &str) -> bool {
+fn member_strings(mapping: &Mapping, field: &str) -> Vec<String> {
     mapping
         .get(field)
         .and_then(Value::as_sequence)
-        .is_some_and(|members| !members.is_empty())
+        .map_or_default(|sequence| {
+            sequence
+                .iter()
+                .filter_map(|value| value.as_str().map(str::to_owned))
+                .collect()
+        })
 }
 
-fn has_invalid_group_members(mapping: &Mapping, field: &str) -> bool {
-    matches!(mapping.get(field), Some(value) if !matches!(value, Value::Sequence(_)))
-}
-
-fn group_member_mode(mapping: &Mapping) -> &'static str {
-    let has_proxies = has_non_empty_group_members(mapping, "proxies");
-    let has_use = has_non_empty_group_members(mapping, "use");
-
-    match (has_proxies, has_use) {
-        (true, false) => "proxies",
-        (false, true) => "use",
-        (true, true) => "mixed",
-        (false, false) => "none",
-    }
-}
-
-fn can_merge_group_members(existing_group: &Value, incoming_group: &Value) -> bool {
-    let Some(existing_map) = existing_group.as_mapping() else {
-        return false;
-    };
-    let Some(incoming_map) = incoming_group.as_mapping() else {
-        return false;
-    };
-
-    let incoming_contributes_members =
-        has_non_empty_group_members(incoming_map, "proxies") || has_non_empty_group_members(incoming_map, "use");
-    let leaves_invalid_existing_members_untouched = ["proxies", "use"].into_iter().any(|field| {
-        has_invalid_group_members(existing_map, field) && !has_non_empty_group_members(incoming_map, field)
+fn insert_group(state: &mut MergeState, mapping: &Mapping, final_name: &str, owner: &str) -> usize {
+    let mut value = mapping.clone();
+    value.insert(Value::String("name".into()), Value::String(final_name.to_owned()));
+    let index = state.groups.len();
+    state.group_index.insert(final_name.to_owned(), index);
+    state.policy_names.insert(final_name.to_owned());
+    state.groups.push(GroupEntry {
+        value,
+        owner: owner.to_owned(),
     });
-    if incoming_contributes_members && leaves_invalid_existing_members_untouched {
-        return false;
-    }
-
-    let existing_mode = group_member_mode(existing_map);
-    let incoming_mode = group_member_mode(incoming_map);
-
-    existing_mode == incoming_mode || existing_mode == "none" || incoming_mode == "none"
+    index
 }
 
-pub(super) fn merge_proxy_groups(ctx: &mut MergeContext, base: &mut Mapping, supp: &Mapping) {
-    if let Some(Value::Sequence(supp_groups)) = supp.get("proxy-groups") {
-        if supp_groups.is_empty() {
-            return;
-        }
-        let base_seq = ensure_sequence_field(base, "proxy-groups", &ctx.primary_name, &mut ctx.conflicts);
-        let mut existing_group_names: HashSet<String> = base_seq
-            .iter()
-            .filter_map(|group| {
-                group
-                    .as_mapping()
-                    .and_then(|m| m.get("name"))
-                    .and_then(|v| v.as_str())
-                    .map(String::from)
-            })
-            .collect();
-
-        let mut groups_to_prepend: Vec<Value> = vec![];
-        for group in supp_groups {
-            let group_name = group
-                .as_mapping()
-                .and_then(|m| m.get("name"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
-            if existing_group_names.insert(group_name.to_string()) {
-                let mut new_group = group.clone();
-                rewrite_group_members(&mut new_group, &ctx.renames);
-                groups_to_prepend.push(new_group);
-                continue;
-            }
-
-            let existing_group = base_seq.iter_mut().find(|existing| {
-                existing
-                    .as_mapping()
-                    .and_then(|m| m.get("name"))
-                    .and_then(|v| v.as_str())
-                    == Some(group_name)
+pub(super) fn stage_member_groups(
+    state: &mut MergeState,
+    member: &str,
+    suffix_base: &str,
+    inputs: Vec<GroupInput>,
+    taken: &mut TakenNames,
+    renames: &mut MemberRenames,
+) -> Vec<GroupOp> {
+    let mut ops = Vec::new();
+    let mut member_group_lookup: HashMap<String, usize> = HashMap::new();
+    for input in inputs {
+        let original = input.original_name;
+        if let Some(&target) = member_group_lookup.get(&original) {
+            ops.push(GroupOp::Existing {
+                target,
+                incoming: input.mapping,
             });
-            let pending_group = groups_to_prepend.iter_mut().find(|existing| {
-                existing
-                    .as_mapping()
-                    .and_then(|m| m.get("name"))
-                    .and_then(|v| v.as_str())
-                    == Some(group_name)
-            });
-
-            let Some(target_group) = existing_group.or(pending_group) else {
-                continue;
-            };
-
-            let existing_settings = target_group
-                .as_mapping()
-                .map_or_else(Default::default, filtered_group_settings);
-            let incoming_settings = group
-                .as_mapping()
-                .map_or_else(Default::default, filtered_group_settings);
-            if existing_settings != incoming_settings || !can_merge_group_members(target_group, group) {
-                push_conflict(
-                    &mut ctx.conflicts,
-                    ConflictCode::GroupIncompatible,
-                    "proxy-groups",
-                    group_name,
-                    &ctx.supp_name,
-                    format!(
-                        "already exists in {} with incompatible settings; kept existing group",
-                        ctx.primary_name
-                    ),
-                );
-                continue;
-            }
-
-            merge_group_members(&ctx.renames, target_group, group, &ctx.primary_name, &mut ctx.conflicts);
+            continue;
         }
+        if let Some(&existing_idx) = state.group_index.get(&original) {
+            member_group_lookup.insert(original.clone(), existing_idx);
+            ops.push(GroupOp::Existing {
+                target: existing_idx,
+                incoming: input.mapping,
+            });
+        } else if state.policy_names.contains(&original) || state.proxy_provider_names.contains(&original) {
+            let new_name = taken.allocate(&original, suffix_base);
+            push_conflict(
+                &mut state.conflicts,
+                ConflictCode::NameRenamed,
+                "proxy-groups",
+                format!("{original} → {new_name}"),
+                member,
+                "renamed to avoid a collision with a higher-priority policy or provider name",
+            );
+            renames
+                .policy
+                .entry(original.clone())
+                .or_insert_with(|| new_name.clone());
+            let index = insert_group(state, &input.mapping, &new_name, member);
+            member_group_lookup.insert(original, index);
+            ops.push(GroupOp::New(index));
+        } else {
+            let index = insert_group(state, &input.mapping, &original, member);
+            member_group_lookup.insert(original, index);
+            ops.push(GroupOp::New(index));
+        }
+    }
+    ops
+}
 
-        for item in groups_to_prepend.into_iter().rev() {
-            base_seq.insert(0, item);
+fn rewrite_group_list(value: &mut Mapping, field: &str, renames: &HashMap<String, String>) {
+    let Some(Value::Sequence(sequence)) = value.get_mut(field) else {
+        return;
+    };
+    for item in sequence.iter_mut() {
+        if let Some(name) = item.as_str()
+            && let Some(new_name) = renames.get(name)
+        {
+            *item = Value::String(new_name.clone());
+        }
+    }
+}
+
+fn append_group_members(value: &mut Mapping, field: &str, incoming: &[String], renames: &HashMap<String, String>) {
+    let rewritten: Vec<String> = incoming
+        .iter()
+        .map(|name| renames.get(name).cloned().unwrap_or_else(|| name.clone()))
+        .collect();
+    if rewritten.is_empty() {
+        return;
+    }
+    match value.get_mut(field) {
+        Some(Value::Sequence(existing)) => {
+            let mut seen: HashSet<String> = existing
+                .iter()
+                .filter_map(|item| item.as_str().map(str::to_owned))
+                .collect();
+            for name in rewritten {
+                if seen.insert(name.clone()) {
+                    existing.push(Value::String(name));
+                }
+            }
+        }
+        None => {
+            let mut seen = HashSet::new();
+            let mut sequence = Vec::new();
+            for name in rewritten {
+                if seen.insert(name.clone()) {
+                    sequence.push(Value::String(name));
+                }
+            }
+            value.insert(Value::String(field.into()), Value::Sequence(sequence));
+        }
+        Some(_) => {}
+    }
+}
+
+pub(super) fn apply_member_group_ops(state: &mut MergeState, member: &str, ops: &[GroupOp], renames: &MemberRenames) {
+    for op in ops {
+        match op {
+            GroupOp::New(index) => {
+                let value = &mut state.groups[*index].value;
+                rewrite_empty_fallback(value, &renames.policy);
+                rewrite_group_list(value, "proxies", &renames.policy);
+                rewrite_group_list(value, "use", &renames.proxy_provider);
+            }
+            GroupOp::Existing { target, incoming } => {
+                let mut incoming = incoming.clone();
+                rewrite_empty_fallback(&mut incoming, &renames.policy);
+                let existing_settings = group_settings(&state.groups[*target].value);
+                let incoming_settings = group_settings(&incoming);
+                if existing_settings == incoming_settings {
+                    let proxies = member_strings(&incoming, "proxies");
+                    let use_members = member_strings(&incoming, "use");
+                    let value = &mut state.groups[*target].value;
+                    append_group_members(value, "proxies", &proxies, &renames.policy);
+                    append_group_members(value, "use", &use_members, &renames.proxy_provider);
+                } else {
+                    let existing_name = state.groups[*target]
+                        .value
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned();
+                    let winner = state.groups[*target].owner.clone();
+                    push_conflict(
+                        &mut state.conflicts,
+                        ConflictCode::GroupIncompatible,
+                        "proxy-groups",
+                        existing_name,
+                        member,
+                        format!(
+                            "conflicts with existing group from '{winner}' with incompatible settings; existing group kept"
+                        ),
+                    );
+                }
+            }
         }
     }
 }

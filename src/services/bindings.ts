@@ -323,18 +323,18 @@ export type CommandFailure_Serialize = {
  *  messages; `reason` stays as the English fallback detail.
  */
 export type ConflictCode =
-  /**  A top-level field on the primary profile had the wrong YAML shape. */
-  | 'primaryFieldMalformed'
-  /**  A group's existing `proxies`/`use` member list had the wrong YAML shape. */
-  | 'groupMembersMalformed'
-  /**  A supplementary group collides with an incompatible group on the primary. */
+  /**  A field or entry had an invalid YAML shape and was skipped. */
+  | 'malformedField'
+  /**  A top-level, deep-merge, or sub-rule value conflicted with a higher-priority member. */
+  | 'topLevelConflict'
+  /**  A group collided with a higher-priority group with incompatible settings. */
   | 'groupIncompatible'
-  /**  A supplementary top-level key collides and the primary value wins. */
-  | 'topLevelKeyKept'
-  /**  A supplementary top-level key is dropped because only the primary may define it. */
-  | 'topLevelKeyIgnored'
-  /**  A group references a proxy/provider/group that does not exist in the merged config. */
-  | 'groupReferenceMissing'
+  /**  An entry was renamed to a globally unique name after a name collision. */
+  | 'nameRenamed'
+  /**  A reference was removed during namespace-level integrity cleanup. */
+  | 'referenceDropped'
+  /**  A rule is shadowed by a terminal MATCH or an earlier identical matcher. */
+  | 'ruleShadowed'
 
 export type ConflictEntry = {
   code: ConflictCode

@@ -10,16 +10,18 @@
       "editMembers": "Editar membros",
       "conflicts": "Conflitos",
       "refresh": "Atualizar pacote",
-      "delete": "Excluir pacote"
+      "delete": "Excluir pacote",
+      "moveUp": "Mover {{name}} para cima",
+      "moveDown": "Mover {{name}} para baixo"
     },
     "confirm": {
       "create": {
         "title": "Criar pacote de perfis?",
-        "message": "Os perfis selecionados serão combinados na ordem abaixo em um perfil gerado."
+        "message": "Os perfis selecionados serão combinados em um perfil gerado na seguinte ordem de prioridade (alta → baixa)."
       },
       "overwrite": {
         "title": "Atualizar pacote de perfis?",
-        "message": "Os membros e a ordem do pacote serão substituídos por:"
+        "message": "Os membros e a ordem de prioridade (alta → baixa) do pacote serão substituídos por:"
       },
       "delete": {
         "title": "Excluir pacote de perfis?",
@@ -34,8 +36,7 @@
     },
     "details": {
       "title": "Pacote de perfis",
-      "members": "Ordem dos membros",
-      "primary": "Base",
+      "members": "Prioridade (alta → baixa)",
       "conflicts": "Conflitos",
       "noConflicts": "Nenhum conflito foi relatado.",
       "stale": "Os membros mudaram desde que o pacote foi gerado. Atualize para regenerar.",
@@ -50,19 +51,18 @@
       "deleted": "Pacote de perfis excluído."
     },
     "conflict": {
-      "primaryFieldMalformed": "O campo {{field}} em {{source}} é inválido e foi substituído durante a combinação.",
-      "groupMembersMalformed": "A lista de membros do grupo {{name}} ({{source}}) é inválida e foi substituída durante a combinação.",
-      "groupIncompatible": "O grupo {{name}} de {{source}} já existe no perfil principal com configurações incompatíveis; o grupo existente foi mantido.",
-      "topLevelKeyKept": "A chave {{name}} de {{source}} já existe no perfil principal; o valor principal foi mantido.",
-      "topLevelKeyIgnored": "A chave {{name}} de {{source}} não é combinada; apenas o perfil principal pode defini-la.",
-      "groupReferenceMissing": "O grupo {{source}} referencia um proxy/provedor/grupo inexistente {{name}}; a referência foi descartada.",
+      "malformedField": "Campo {{field}} inválido em {{source}} ({{name}}); o valor malformado foi ignorado durante a combinação.",
+      "topLevelConflict": "O valor de nível superior {{name}} de {{source}} entra em conflito com um membro de maior prioridade; o valor de maior prioridade foi mantido.",
+      "groupIncompatible": "O grupo {{name}} de {{source}} entra em conflito com um grupo de maior prioridade com configurações incompatíveis; o grupo de maior prioridade foi mantido.",
+      "nameRenamed": "{{source}}: a entrada {{name}} de {{field}} foi renomeada para evitar um conflito de nomes.",
+      "referenceDropped": "{{source}}: a referência ausente {{name}} em {{field}} foi descartada.",
+      "ruleShadowed": "As regras de {{source}} ocultam as regras de {{name}} ({{field}}).",
       "unknown": "Ocorreu um conflito de combinação desconhecido para {{name}} em {{source}} ({{field}})."
     }
   },
   "components": {
     "badge": "Pacote",
     "members": "Membros: {{count}}",
-    "primary": "Base: {{name}}",
     "conflicts": "Conflitos: {{count}}",
     "stale": "Desatualizado",
     "refreshed": "Atualizado {{time}}",

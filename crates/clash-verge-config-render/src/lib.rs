@@ -491,7 +491,7 @@ fn builtin_hy_alpn(mut config: Mapping) -> Mapping {
 
 fn cleanup_proxy_groups(mut config: Mapping) -> Mapping {
     // built-in proxies docs: https://wiki.metacubex.one/config/proxies/built-in
-    const BUILTIN_POLICIES: &[&str] = &["DIRECT", "REJECT", "REJECT-DROP", "PASS", "PASS-RULE"];
+    const BUILTIN_POLICIES: &[&str] = &["DIRECT", "REJECT", "REJECT-DROP", "COMPATIBLE", "PASS", "PASS-RULE"];
 
     let proxy_names = config
         .get("proxies")
@@ -1676,5 +1676,47 @@ proxy-groups:
             .expect("proxies should be a sequence");
         assert_eq!(proxies.len(), 1);
         assert_eq!(proxies[0].as_str(), Some("DIRECT"));
+    }
+
+    #[test]
+    fn cleanup_proxy_groups_keeps_all_non_group_builtins() {
+        let config_str = r"
+proxies:
+  - name: p
+    type: ss
+proxy-groups:
+  - name: manual
+    type: select
+    proxies:
+      - DIRECT
+      - REJECT
+      - REJECT-DROP
+      - COMPATIBLE
+      - PASS
+      - PASS-RULE
+      - p
+      - ghost
+";
+        let config: serde_yaml_ng::Mapping = serde_yaml_ng::from_str(config_str).expect("Failed to parse test yaml");
+        let config = cleanup_proxy_groups(config);
+        let proxies = config
+            .get("proxy-groups")
+            .and_then(|v| v.as_sequence())
+            .and_then(|groups| groups[0].get("proxies"))
+            .and_then(|v| v.as_sequence())
+            .expect("proxies should be a sequence");
+        let names: Vec<&str> = proxies.iter().filter_map(|p| p.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "DIRECT",
+                "REJECT",
+                "REJECT-DROP",
+                "COMPATIBLE",
+                "PASS",
+                "PASS-RULE",
+                "p"
+            ]
+        );
     }
 }

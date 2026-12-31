@@ -182,6 +182,13 @@ pub async fn migrate_legacy(profiles: &Draft<IProfiles>, allow_unvalidated: bool
         })
         .await
     {
+        if let Err(restore_error) = restore_artifacts(&artifacts).await {
+            logging!(
+                error,
+                Type::Config,
+                "failed to restore bundle artifacts after the migration rollback: {restore_error:#}"
+            );
+        }
         logging!(
             error,
             Type::Config,

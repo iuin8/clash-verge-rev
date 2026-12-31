@@ -1,4 +1,6 @@
 import {
+  ArrowDownwardRounded,
+  ArrowUpwardRounded,
   DeleteOutlineRounded,
   EditRounded,
   RefreshRounded,
@@ -13,6 +15,7 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
+  IconButton,
   List,
   ListItem,
   Typography,
@@ -27,25 +30,54 @@ import type {
 
 import { isDefaultBundleName } from './bundle-constants'
 import { bundleRefreshTime } from './bundle-time'
+import {
+  type BundleDraftMember,
+  conflictMessage,
+  conflictRowKey,
+  diffMembers,
+  numberedMembers,
+} from './use-profile-bundle'
 
-export interface BundleDraftMember {
-  uid: string
+interface MemberOrderControlsProps {
+  index: number
+  count: number
   name: string
+  busy: boolean
+  onMoveMember: (index: number, delta: -1 | 1) => void
 }
 
-function conflictMessage(
-  t: ReturnType<typeof useTranslation>['t'],
-  conflict: ConflictEntry,
-) {
-  const params = {
-    field: conflict.field,
-    name: conflict.name,
-    source: conflict.source,
-  }
-  return t(`bundle.page.conflict.${conflict.code}`, {
-    ...params,
-    defaultValue: t('bundle.page.conflict.unknown', params),
-  })
+function MemberOrderControls({
+  index,
+  count,
+  name,
+  busy,
+  onMoveMember,
+}: MemberOrderControlsProps) {
+  const { t } = useTranslation()
+  const upLabel = t('bundle.page.actions.moveUp', { name })
+  const downLabel = t('bundle.page.actions.moveDown', { name })
+  return (
+    <>
+      <IconButton
+        size="small"
+        aria-label={upLabel}
+        title={upLabel}
+        disabled={busy || index === 0}
+        onClick={() => onMoveMember(index, -1)}
+      >
+        <ArrowUpwardRounded fontSize="small" />
+      </IconButton>
+      <IconButton
+        size="small"
+        aria-label={downLabel}
+        title={downLabel}
+        disabled={busy || index === count - 1}
+        onClick={() => onMoveMember(index, 1)}
+      >
+        <ArrowDownwardRounded fontSize="small" />
+      </IconButton>
+    </>
+  )
 }
 
 interface DetailsProps {
@@ -96,7 +128,9 @@ export function BundleDetailsDialog({
           </Typography>
           <Chip
             size="small"
-            label={`${t('bundle.page.details.members')}: ${view.members.length}`}
+            label={t('bundle.components.members', {
+              count: view.members.length,
+            })}
           />
           {view.stale && (
             <Chip
@@ -129,7 +163,7 @@ export function BundleDetailsDialog({
           {t('bundle.page.details.members')}
         </Typography>
         <List dense disablePadding>
-          {view.members.map((member, index) => (
+          {numberedMembers(view.members).map(({ member, position }) => (
             <ListItem
               key={member.uid}
               disableGutters
@@ -139,16 +173,8 @@ export function BundleDetailsDialog({
                 variant="body2"
                 sx={{ minWidth: 0, flex: 1, wordBreak: 'break-all' }}
               >
-                {index + 1}. {member.name}
+                {position}. {member.name}
               </Typography>
-              {index === 0 && (
-                <Chip
-                  size="small"
-                  color="primary"
-                  variant="outlined"
-                  label={t('bundle.page.details.primary')}
-                />
-              )}
               {member.kind === 'missing' && (
                 <Chip
                   size="small"
@@ -170,9 +196,9 @@ export function BundleDetailsDialog({
           </Typography>
         ) : (
           <Box sx={{ maxHeight: 180, overflow: 'auto' }}>
-            {conflicts.map((conflict) => (
+            {conflicts.map((conflict, index) => (
               <Typography
-                key={`${conflict.code}-${conflict.field}-${conflict.name}-${conflict.source}`}
+                key={conflictRowKey(conflict, index)}
                 variant="caption"
                 sx={{ display: 'block' }}
               >
@@ -222,32 +248,7 @@ interface ConfirmProps {
   busy: boolean
   onCancel: () => void
   onConfirm: () => void
-}
-
-type MemberDiff = 'added' | 'moved' | 'removed' | 'unchanged'
-
-function diffMembers(
-  members: BundleDraftMember[],
-  currentMembers: BundleMemberView[],
-) {
-  const currentIndex = new Map(
-    currentMembers.map((member, index) => [member.uid, index]),
-  )
-  const nextUids = new Set(members.map((member) => member.uid))
-  const rows: { member: BundleDraftMember; status: MemberDiff }[] = members.map(
-    (member, index) => {
-      const previous = currentIndex.get(member.uid)
-      if (previous === undefined) return { member, status: 'added' }
-      return {
-        member,
-        status: previous === index ? 'unchanged' : 'moved',
-      }
-    },
-  )
-  const removed = currentMembers
-    .filter((member) => !nextUids.has(member.uid))
-    .map((member) => ({ member, status: 'removed' as const }))
-  return [...rows, ...removed]
+  onMoveMember: (index: number, delta: -1 | 1) => void
 }
 
 const DIFF_LABEL_KEYS = {
@@ -272,6 +273,7 @@ export function BundleConfirmDialog({
   busy,
   onCancel,
   onConfirm,
+  onMoveMember,
 }: ConfirmProps) {
   const { t } = useTranslation()
 
@@ -284,10 +286,13 @@ export function BundleConfirmDialog({
           <Typography variant="body2" sx={{ mb: 1 }}>
             {t('bundle.page.confirm.overwrite.message')}
           </Typography>
+          <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+            {t('bundle.page.details.members')}
+          </Typography>
           <List dense disablePadding>
             {rows.map(({ member, status }, index) => (
               <ListItem
-                key={`${member.uid}-${status}`}
+                key={member.uid}
                 disableGutters
                 sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25 }}
               >
@@ -305,6 +310,15 @@ export function BundleConfirmDialog({
                 >
                   {t(DIFF_LABEL_KEYS[status])}
                 </Typography>
+                {status !== 'removed' && (
+                  <MemberOrderControls
+                    index={index}
+                    count={members.length}
+                    name={member.name}
+                    busy={busy}
+                    onMoveMember={onMoveMember}
+                  />
+                )}
               </ListItem>
             ))}
           </List>
@@ -328,8 +342,11 @@ export function BundleConfirmDialog({
         <Typography variant="body2" sx={{ mb: 1 }}>
           {t('bundle.page.confirm.create.message')}
         </Typography>
+        <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+          {t('bundle.page.details.members')}
+        </Typography>
         <List dense disablePadding>
-          {members.map((member, index) => (
+          {numberedMembers(members).map(({ member, position }) => (
             <ListItem
               key={member.uid}
               disableGutters
@@ -339,16 +356,15 @@ export function BundleConfirmDialog({
                 variant="body2"
                 sx={{ minWidth: 0, flex: 1, wordBreak: 'break-all' }}
               >
-                {index + 1}. {member.name}
+                {position}. {member.name}
               </Typography>
-              {index === 0 && (
-                <Chip
-                  size="small"
-                  color="primary"
-                  variant="outlined"
-                  label={t('bundle.page.details.primary')}
-                />
-              )}
+              <MemberOrderControls
+                index={position - 1}
+                count={members.length}
+                name={member.name}
+                busy={busy}
+                onMoveMember={onMoveMember}
+              />
             </ListItem>
           ))}
         </List>

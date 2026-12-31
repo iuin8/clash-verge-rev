@@ -1,256 +1,178 @@
 use super::super::{ConflictCode, multi_profile_merge};
 use super::{group_mapping, mapping};
 
+fn find_malformed<'a>(
+    conflicts: &'a [super::super::ConflictEntry],
+    field: &str,
+) -> Vec<&'a super::super::ConflictEntry> {
+    conflicts
+        .iter()
+        .filter(|c| c.code == ConflictCode::MalformedField && c.field == field)
+        .collect()
+}
+
 #[test]
-fn malformed_primary_proxies_are_replaced_during_merge() {
-    let primary = mapping("proxies: invalid");
-    let supp = mapping("proxies:\n  - name: px-supp\n    type: ss");
+fn malformed_top_level_collection_shape_skips_that_member_field() {
+    let high = mapping("proxies: invalid");
+    let low = mapping("proxies:\n  - name: px-low\n    type: ss");
+    let (result, conflicts) = multi_profile_merge(&[high, low], &["high", "low"]);
 
-    let (result, conflicts) = multi_profile_merge(&[primary, supp], &["primary", "supp"]);
-
-    assert_eq!(conflicts.len(), 1);
-    assert_eq!(conflicts[0].code, ConflictCode::PrimaryFieldMalformed);
-    assert_eq!(conflicts[0].field, "proxies");
-    let proxies = result.get("proxies").unwrap().as_sequence().unwrap();
+    let malformed = find_malformed(&conflicts, "proxies");
+    assert_eq!(malformed.len(), 1);
+    assert_eq!(malformed[0].source, "high");
+    let proxies = result["proxies"].as_sequence().unwrap();
     assert_eq!(proxies.len(), 1);
-    assert_eq!(
-        proxies[0].as_mapping().unwrap().get("name").unwrap().as_str().unwrap(),
-        "px-supp"
+    assert_eq!(proxies[0]["name"].as_str(), Some("px-low"));
+}
+
+#[test]
+fn malformed_collection_without_valid_member_is_omitted_not_echoed() {
+    for field in ["proxies", "proxy-groups", "rules"] {
+        let cfg = mapping(&format!("{field}: invalid"));
+        let (result, conflicts) = multi_profile_merge(&[cfg], &["only"]);
+        assert!(result.get(field).is_none(), "{field} must be skipped");
+        assert_eq!(conflicts.len(), 1, "{field}: {conflicts:?}");
+        assert_eq!(conflicts[0].code, ConflictCode::MalformedField);
+        assert_eq!(conflicts[0].field, field);
+    }
+    for field in ["proxy-providers", "rule-providers", "sub-rules"] {
+        let cfg = mapping(&format!("{field}: invalid"));
+        let (result, conflicts) = multi_profile_merge(&[cfg], &["only"]);
+        assert!(result.get(field).is_none(), "{field} must be skipped");
+        assert_eq!(conflicts.len(), 1, "{field}: {conflicts:?}");
+        assert_eq!(conflicts[0].code, ConflictCode::MalformedField);
+        assert_eq!(conflicts[0].field, field);
+    }
+}
+
+#[test]
+fn malformed_proxy_entries_are_skipped_without_coercion() {
+    let cfg = mapping(
+        "proxies:\n  - just-a-string\n  - type: ss\n  - name: ''\n    type: ss\n  - name: 5\n    type: ss\n  - name: ok\n    type: ss",
     );
+    let (result, conflicts) = multi_profile_merge(&[cfg], &["only"]);
+    let proxies = result["proxies"].as_sequence().unwrap();
+    assert_eq!(proxies.len(), 1);
+    assert_eq!(proxies[0]["name"].as_str(), Some("ok"));
+    let malformed = find_malformed(&conflicts, "proxies");
+    assert_eq!(malformed.len(), 4, "{conflicts:?}");
+    assert!(malformed.iter().all(|c| c.source == "only"));
+    assert!(conflicts.iter().all(|c| !c.name.is_empty()));
 }
 
 #[test]
-fn malformed_primary_proxies_remain_unchanged_without_supplement() {
-    let primary = mapping("proxies: invalid");
-    let expected = primary.clone();
-
-    let (result, conflicts) = multi_profile_merge(&[primary], &["primary"]);
-
-    assert!(conflicts.is_empty());
-    assert_eq!(result, expected);
-}
-
-#[test]
-fn malformed_primary_rules_are_replaced_during_merge() {
-    let primary = mapping("rules: invalid");
-    let supp = mapping("rules:\n  - MATCH,DIRECT");
-
-    let (result, conflicts) = multi_profile_merge(&[primary, supp], &["primary", "supp"]);
-
-    assert_eq!(conflicts.len(), 1);
-    assert_eq!(conflicts[0].code, ConflictCode::PrimaryFieldMalformed);
-    assert_eq!(conflicts[0].field, "rules");
-    let rules = result.get("rules").unwrap().as_sequence().unwrap();
-    assert_eq!(rules.len(), 1);
-    assert_eq!(rules[0].as_str().unwrap(), "MATCH,DIRECT");
-}
-
-#[test]
-fn malformed_primary_rules_remain_unchanged_without_supplement() {
-    let primary = mapping("rules: invalid");
-    let expected = primary.clone();
-
-    let (result, conflicts) = multi_profile_merge(&[primary], &["primary"]);
-
-    assert!(conflicts.is_empty());
-    assert_eq!(result, expected);
-}
-
-#[test]
-fn malformed_primary_rules_remain_unchanged_when_supplement_rules_are_empty() {
-    let primary = mapping("rules: invalid");
-    let expected = primary.clone();
-    let supp = mapping("rules: []");
-
-    let (result, conflicts) = multi_profile_merge(&[primary, supp], &["primary", "supp"]);
-
-    assert!(conflicts.is_empty());
-    assert_eq!(result, expected);
-}
-
-#[test]
-fn malformed_primary_proxy_groups_are_replaced_during_merge() {
-    let primary = group_mapping("proxy-groups: invalid");
-    let supp = group_mapping("proxy-groups:\n  - name: auto\n    type: select\n    proxies:\n      - a");
-
-    let (result, conflicts) = multi_profile_merge(&[primary, supp], &["primary", "supp"]);
-
-    assert_eq!(conflicts.len(), 1);
-    assert_eq!(conflicts[0].code, ConflictCode::PrimaryFieldMalformed);
-    assert_eq!(conflicts[0].field, "proxy-groups");
-    let groups = result.get("proxy-groups").unwrap().as_sequence().unwrap();
+fn malformed_group_entries_are_skipped_without_coercion() {
+    let cfg = mapping(
+        "proxies:\n  - name: a\n    type: ss\nproxy-groups:\n  - just-a-string\n  - type: select\n  - name: ''\n    type: select\n  - name: 7\n    type: select\n  - name: ok\n    type: select\n    proxies:\n      - a",
+    );
+    let (result, conflicts) = multi_profile_merge(&[cfg], &["only"]);
+    let groups = result["proxy-groups"].as_sequence().unwrap();
     assert_eq!(groups.len(), 1);
-    assert_eq!(
-        groups[0].as_mapping().unwrap().get("name").unwrap().as_str().unwrap(),
-        "auto"
+    assert_eq!(groups[0]["name"].as_str(), Some("ok"));
+    let malformed = find_malformed(&conflicts, "proxy-groups");
+    assert_eq!(malformed.len(), 4, "{conflicts:?}");
+}
+
+#[test]
+fn malformed_provider_entries_are_skipped() {
+    let cfg = mapping(
+        "proxy-providers:\n  good:\n    type: http\n    url: https://a.example\n  bad: invalid\n  empty: {}\n  '':\n    type: http\n  '  ':\n    type: http\n  5:\n    type: http",
     );
-}
-
-#[test]
-fn malformed_primary_proxy_groups_remain_unchanged_without_supplement() {
-    let primary = mapping("proxy-groups: invalid");
-    let expected = primary.clone();
-
-    let (result, conflicts) = multi_profile_merge(&[primary], &["primary"]);
-
-    assert!(conflicts.is_empty());
-    assert_eq!(result, expected);
-}
-
-#[test]
-fn malformed_primary_proxy_group_members_are_repaired_during_merge() {
-    let primary = group_mapping("proxy-groups:\n  - name: auto\n    type: select\n    proxies: invalid");
-    let supp = group_mapping("proxy-groups:\n  - name: auto\n    type: select\n    proxies:\n      - a");
-
-    let (result, conflicts) = multi_profile_merge(&[primary, supp], &["primary", "supp"]);
-
-    assert_eq!(conflicts.len(), 1);
-    assert_eq!(conflicts[0].code, ConflictCode::GroupMembersMalformed);
-    assert_eq!(conflicts[0].field, "proxy-groups");
-    let groups = result.get("proxy-groups").unwrap().as_sequence().unwrap();
-    let proxies = groups[0]
-        .as_mapping()
-        .unwrap()
-        .get("proxies")
-        .unwrap()
-        .as_sequence()
-        .unwrap();
-    assert_eq!(proxies.len(), 1);
-    assert_eq!(proxies[0].as_str().unwrap(), "a");
-}
-
-#[test]
-fn malformed_primary_proxy_group_use_members_are_repaired_during_merge() {
-    let primary = group_mapping("proxy-groups:\n  - name: provider-group\n    type: select\n    use: invalid");
-    let supp = group_mapping("proxy-groups:\n  - name: provider-group\n    type: select\n    use:\n      - provider-a");
-
-    let (result, conflicts) = multi_profile_merge(&[primary, supp], &["primary", "supp"]);
-
-    assert_eq!(conflicts.len(), 1);
-    assert_eq!(conflicts[0].code, ConflictCode::GroupMembersMalformed);
-    assert_eq!(conflicts[0].field, "proxy-groups");
-    let groups = result.get("proxy-groups").unwrap().as_sequence().unwrap();
-    let providers = groups[0]
-        .as_mapping()
-        .unwrap()
-        .get("use")
-        .unwrap()
-        .as_sequence()
-        .unwrap();
+    let (result, conflicts) = multi_profile_merge(&[cfg], &["only"]);
+    let providers = result["proxy-providers"].as_mapping().unwrap();
     assert_eq!(providers.len(), 1);
-    assert_eq!(providers[0].as_str().unwrap(), "provider-a");
-}
+    assert!(providers.get("good").is_some());
+    let malformed = find_malformed(&conflicts, "proxy-providers");
+    assert_eq!(malformed.len(), 5, "{conflicts:?}");
 
-#[test]
-fn malformed_primary_proxy_group_members_remain_unchanged_when_supplement_members_are_missing() {
-    let primary = mapping("proxy-groups:\n  - name: auto\n    type: select\n    proxies: invalid");
-    let expected = primary.clone();
-    let supp = mapping("proxy-groups:\n  - name: auto\n    type: select");
-
-    let (result, conflicts) = multi_profile_merge(&[primary, supp], &["primary", "supp"]);
-
-    assert!(conflicts.is_empty());
-    assert_eq!(result, expected);
-}
-
-#[test]
-fn malformed_primary_proxy_group_members_remain_unchanged_when_supplement_members_are_empty() {
-    let primary = mapping("proxy-groups:\n  - name: auto\n    type: select\n    proxies: invalid");
-    let expected = primary.clone();
-    let supp = mapping("proxy-groups:\n  - name: auto\n    type: select\n    proxies: []");
-
-    let (result, conflicts) = multi_profile_merge(&[primary, supp], &["primary", "supp"]);
-
-    assert!(conflicts.is_empty());
-    assert_eq!(result, expected);
-}
-
-#[test]
-fn malformed_primary_proxy_group_use_members_remain_unchanged_when_supplement_use_is_missing() {
-    let primary = mapping("proxy-groups:\n  - name: provider-group\n    type: select\n    use: invalid");
-    let expected = primary.clone();
-    let supp = mapping("proxy-groups:\n  - name: provider-group\n    type: select");
-
-    let (result, conflicts) = multi_profile_merge(&[primary, supp], &["primary", "supp"]);
-
-    assert!(conflicts.is_empty());
-    assert_eq!(result, expected);
-}
-
-#[test]
-fn malformed_primary_proxy_group_use_members_remain_unchanged_when_supplement_use_is_empty() {
-    let primary = mapping("proxy-groups:\n  - name: provider-group\n    type: select\n    use: invalid");
-    let expected = primary.clone();
-    let supp = mapping("proxy-groups:\n  - name: provider-group\n    type: select\n    use: []");
-
-    let (result, conflicts) = multi_profile_merge(&[primary, supp], &["primary", "supp"]);
-
-    assert!(conflicts.is_empty());
-    assert_eq!(result, expected);
-}
-
-#[test]
-fn malformed_primary_rule_providers_are_replaced_during_merge() {
-    let primary = mapping("rule-providers: invalid");
-    let supp = mapping(
-        "rule-providers:\n  Local-LAN:\n    type: inline\n    behavior: classical\n    payload:\n      - IP-CIDR,192.168.0.0/16,DIRECT",
+    let cfg = mapping(
+        "rule-providers:\n  good:\n    type: inline\n    behavior: classical\n    payload: []\n  bad: invalid\n  empty: {}",
     );
-
-    let (result, conflicts) = multi_profile_merge(&[primary, supp], &["primary", "supp"]);
-
-    assert_eq!(conflicts.len(), 1);
-    assert_eq!(conflicts[0].code, ConflictCode::PrimaryFieldMalformed);
-    assert_eq!(conflicts[0].field, "rule-providers");
-    let providers = result.get("rule-providers").unwrap().as_mapping().unwrap();
-    assert!(providers.get("Local-LAN").is_some());
+    let (result, conflicts) = multi_profile_merge(&[cfg], &["only"]);
+    let providers = result["rule-providers"].as_mapping().unwrap();
+    assert_eq!(providers.len(), 1);
+    assert!(providers.get("good").is_some());
+    assert_eq!(find_malformed(&conflicts, "rule-providers").len(), 2);
 }
 
 #[test]
-fn malformed_primary_rule_providers_remain_unchanged_without_supplement() {
-    let primary = mapping("rule-providers: invalid");
-    let expected = primary.clone();
-
-    let (result, conflicts) = multi_profile_merge(&[primary], &["primary"]);
-
-    assert!(conflicts.is_empty());
-    assert_eq!(result, expected);
+fn malformed_rules_are_skipped_without_empty_string_coercion() {
+    let cfg = mapping("rules:\n  - 123\n  - ''\n  - '   '\n  - DOMAIN\n  - DOMAIN,ok.example,DIRECT\n  - MATCH");
+    let (result, conflicts) = multi_profile_merge(&[cfg], &["only"]);
+    let rules = result["rules"].as_sequence().unwrap();
+    assert_eq!(rules.len(), 1);
+    assert_eq!(rules[0].as_str(), Some("DOMAIN,ok.example,DIRECT"));
+    let malformed = find_malformed(&conflicts, "rules");
+    assert_eq!(malformed.len(), 5, "{conflicts:?}");
 }
 
 #[test]
-fn malformed_primary_rule_providers_remain_unchanged_when_supplement_rule_providers_are_empty() {
-    let primary = mapping("rule-providers: invalid");
-    let expected = primary.clone();
-    let supp = mapping("rule-providers: {}");
-
-    let (result, conflicts) = multi_profile_merge(&[primary, supp], &["primary", "supp"]);
-
-    assert!(conflicts.is_empty());
-    assert_eq!(result, expected);
-}
-
-#[test]
-fn malformed_primary_proxy_providers_are_replaced_during_merge() {
-    let primary = mapping("proxy-providers: invalid");
-    let supp = mapping(
-        "proxy-providers:\n  provider-b:\n    type: http\n    url: https://example.com/b.yaml\n    path: ./provider-b.yaml\n    interval: 3600",
+fn malformed_sub_rules_entries_are_skipped() {
+    let cfg = mapping(
+        "sub-rules:\n  good:\n    - DOMAIN,ok.example,DIRECT\n    - 42\n  bad: invalid\n  broken:\n    - DOMAIN",
     );
-
-    let (result, conflicts) = multi_profile_merge(&[primary, supp], &["primary", "supp"]);
-
-    assert_eq!(conflicts.len(), 1);
-    assert_eq!(conflicts[0].code, ConflictCode::PrimaryFieldMalformed);
-    assert_eq!(conflicts[0].field, "proxy-providers");
-    let providers = result.get("proxy-providers").unwrap().as_mapping().unwrap();
-    assert!(providers.get("provider-b").is_some());
+    let (result, conflicts) = multi_profile_merge(&[cfg], &["only"]);
+    let sub_rules = result["sub-rules"].as_mapping().unwrap();
+    assert_eq!(sub_rules["good"].as_sequence().unwrap().len(), 1);
+    assert_eq!(
+        sub_rules["good"].as_sequence().unwrap()[0].as_str(),
+        Some("DOMAIN,ok.example,DIRECT")
+    );
+    assert!(sub_rules.get("bad").is_none());
+    assert!(sub_rules.get("broken").is_none());
+    let malformed = find_malformed(&conflicts, "sub-rules");
+    assert_eq!(malformed.len(), 3, "{conflicts:?}");
+    assert!(
+        conflicts.iter().any(|c| {
+            c.code == ConflictCode::ReferenceDropped
+                && c.field == "sub-rules"
+                && c.name == "broken"
+                && c.reason.contains("empty sub-rule")
+        }),
+        "{conflicts:?}"
+    );
 }
 
 #[test]
-fn malformed_primary_proxy_providers_remain_unchanged_without_supplement() {
-    let primary = mapping("proxy-providers: invalid");
-    let expected = primary.clone();
+fn non_string_top_level_keys_are_skipped_with_conflict() {
+    let cfg = mapping("123: value\nmixed-port: 7890");
+    let (result, conflicts) = multi_profile_merge(&[cfg], &["only"]);
+    assert_eq!(result.len(), 1);
+    assert_eq!(result["mixed-port"].as_i64(), Some(7890));
+    assert_eq!(find_malformed(&conflicts, "top-level").len(), 1);
+}
 
-    let (result, conflicts) = multi_profile_merge(&[primary], &["primary"]);
+#[test]
+fn non_string_dialer_fields_are_removed_with_conflict() {
+    let cfg = mapping("proxies:\n  - name: p\n    type: ss\n    dialer-proxy:\n      - nope\n    detour: 5");
+    let (result, conflicts) = multi_profile_merge(&[cfg], &["only"]);
+    let proxy = &result["proxies"].as_sequence().unwrap()[0];
+    assert!(proxy.get("dialer-proxy").is_none());
+    assert!(proxy.get("detour").is_none());
+    let malformed = find_malformed(&conflicts, "proxies");
+    assert_eq!(malformed.len(), 2, "{conflicts:?}");
+}
 
-    assert!(conflicts.is_empty());
-    assert_eq!(result, expected);
+#[test]
+fn malformed_member_group_lists_keep_valid_entries_and_drop_invalid() {
+    let cfg = group_mapping(
+        "proxy-groups:\n  - name: auto\n    type: select\n    proxies:\n      - a\n      - 3\n      - ''\n    use:\n      - provider-a\n      - false",
+    );
+    let (result, conflicts) = multi_profile_merge(&[cfg], &["only"]);
+    let group = &result["proxy-groups"].as_sequence().unwrap()[0];
+    let proxies: Vec<&str> = group["proxies"]
+        .as_sequence()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    let uses: Vec<&str> = group["use"]
+        .as_sequence()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert_eq!(proxies, ["a"]);
+    assert_eq!(uses, ["provider-a"]);
+    assert_eq!(find_malformed(&conflicts, "proxy-groups").len(), 3);
 }

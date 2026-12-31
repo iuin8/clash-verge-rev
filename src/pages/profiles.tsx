@@ -63,8 +63,6 @@ import {
 } from '@/components/profile/profile-viewer'
 import {
   bundleSelectionState,
-  selectAllBundleProfiles,
-  toggleBundleProfileSelection,
   useProfileBundle,
 } from '@/components/profile/use-profile-bundle'
 import { ConfigViewer } from '@/components/setting/mods/config-viewer'
@@ -116,9 +114,6 @@ const ProfilePage = () => {
   const [loading, setLoading] = useState(false)
 
   const [batchMode, setBatchMode] = useState(false)
-  const [selectedProfiles, setSelectedProfiles] = useState<Set<string>>(
-    () => new Set(),
-  )
 
   const { profiles = {}, mutateProfiles, error, isStale } = useProfiles()
   const currentProfile = profiles.current
@@ -447,25 +442,16 @@ const ProfilePage = () => {
 
   const bundle = useProfileBundle({
     profileItems,
-    selectedProfiles,
     completedUpdateRevisions,
     onLogsChanged: mutateLogs,
-    onEditMembers: (uids) => {
+    onEditMembers: () => {
       setBatchMode(true)
-      const subscriptionUid = uids.find((uid) => isOpenP2pSubscriptionUid(uid))
-      setSelectedProfiles(
-        new Set(
-          uids.filter(
-            (uid) => !isOpenP2pSubscriptionUid(uid) || uid === subscriptionUid,
-          ),
-        ),
-      )
     },
     onSelectionCleared: () => {
       setBatchMode(false)
-      setSelectedProfiles(new Set())
     },
   })
+  const selectedProfiles = bundle.selectedProfiles
 
   const runProfileUpdates = useCallback(
     async (uids: string[]) => {
@@ -531,7 +517,7 @@ const ProfilePage = () => {
     setBatchMode(!batchMode)
     bundle.endEdit()
     if (!batchMode) {
-      setSelectedProfiles(new Set())
+      bundle.clearSelection()
     }
   }
 
@@ -539,22 +525,10 @@ const ProfilePage = () => {
   // across unrelated page state (URL input keystrokes, switch spinners).
   const bundleRef = useRef(bundle)
   bundleRef.current = bundle
-  const selectedProfilesRef = useRef(selectedProfiles)
-  selectedProfilesRef.current = selectedProfiles
 
   const toggleProfileSelection = useCallback((uid: string) => {
     if (bundleRef.current.isBundleItem(uid)) return
-    const result = toggleBundleProfileSelection(
-      selectedProfilesRef.current,
-      uid,
-    )
-    if (result.refused) {
-      showNotice.error(
-        'openp2p.upstream.profiles.page.feedback.errors.openp2pBundleLimit',
-      )
-      return
-    }
-    setSelectedProfiles(result.selected)
+    bundleRef.current.toggleSelection(uid)
   }, [])
 
   const onEnhanceRef = useRef(onEnhance)
@@ -592,11 +566,11 @@ const ProfilePage = () => {
   )
 
   const selectAllProfiles = () => {
-    setSelectedProfiles(selectAllBundleProfiles(profileItems, selectedProfiles))
+    bundle.selectAll()
   }
 
   const clearAllSelections = () => {
-    setSelectedProfiles(new Set())
+    bundle.clearSelection()
   }
 
   const isAllSelected = () => {
@@ -638,7 +612,7 @@ const ProfilePage = () => {
         await onEnhance(false)
       }
 
-      setSelectedProfiles(new Set())
+      bundle.clearSelection()
       setBatchMode(false)
       bundle.endEdit()
 
@@ -1021,11 +995,12 @@ const ProfilePage = () => {
         <BundleConfirmDialog
           open
           mode={bundle.confirm.mode}
-          members={bundle.confirm.members}
+          members={bundle.selectedMembers}
           currentMembers={bundle.view?.members ?? []}
           busy={bundle.busy}
           onCancel={bundle.cancelConfirm}
           onConfirm={bundle.confirmBundle}
+          onMoveMember={bundle.moveMember}
         />
       )}
       <BaseDialog

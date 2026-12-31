@@ -95,13 +95,8 @@ pub async fn mark_validated() -> Result<bool> {
     let Some(mut meta) = load_meta().await? else {
         return Ok(false);
     };
-    if meta.members_sha256.is_empty() {
-        // Legacy metadata cannot be trusted as applied: refresh must rewrite it
-        // with a member fingerprint first.
-        bail!("bundle metadata is missing a member fingerprint; refresh the bundle before marking it validated");
-    }
     if !metadata_trusted(&meta) {
-        bail!("bundle metadata member/order fingerprint mismatch; refusing to mark it validated");
+        bail!("bundle metadata member/order fingerprint is missing or does not match; refusing to mark it validated");
     }
     if meta.generated_sha256.is_empty() {
         bail!("bundle metadata is missing a generated hash; refresh the bundle before marking it validated");

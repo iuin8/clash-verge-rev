@@ -10,16 +10,18 @@
       "editMembers": "Edit anggota",
       "conflicts": "Konflik",
       "refresh": "Segarkan paket",
-      "delete": "Hapus paket"
+      "delete": "Hapus paket",
+      "moveUp": "Pindahkan {{name}} ke atas",
+      "moveDown": "Pindahkan {{name}} ke bawah"
     },
     "confirm": {
       "create": {
         "title": "Buat paket profil?",
-        "message": "Profil yang dipilih akan digabungkan dalam urutan berikut menjadi satu profil yang dihasilkan."
+        "message": "Profil yang dipilih akan digabungkan menjadi satu profil yang dihasilkan dalam urutan prioritas berikut (tinggi → rendah)."
       },
       "overwrite": {
         "title": "Perbarui paket profil?",
-        "message": "Anggota dan urutan paket akan diganti dengan:"
+        "message": "Anggota dan urutan prioritas paket (tinggi → rendah) akan diganti dengan:"
       },
       "delete": {
         "title": "Hapus paket profil?",
@@ -34,8 +36,7 @@
     },
     "details": {
       "title": "Paket profil",
-      "members": "Urutan anggota",
-      "primary": "Dasar",
+      "members": "Prioritas (tinggi → rendah)",
       "conflicts": "Konflik",
       "noConflicts": "Tidak ada konflik yang dilaporkan.",
       "stale": "Anggota berubah sejak paket dibuat. Segarkan untuk membuat ulang.",
@@ -50,19 +51,18 @@
       "deleted": "Paket profil dihapus."
     },
     "conflict": {
-      "primaryFieldMalformed": "Bidang {{field}} pada {{source}} tidak valid dan diganti saat penggabungan.",
-      "groupMembersMalformed": "Daftar anggota grup {{name}} ({{source}}) tidak valid dan diganti saat penggabungan.",
-      "groupIncompatible": "Grup {{name}} dari {{source}} sudah ada di profil utama dengan pengaturan yang tidak kompatibel; grup yang ada dipertahankan.",
-      "topLevelKeyKept": "Kunci {{name}} dari {{source}} sudah ada di profil utama; nilai utama dipertahankan.",
-      "topLevelKeyIgnored": "Kunci {{name}} dari {{source}} tidak digabungkan; hanya profil utama yang boleh mendefinisikannya.",
-      "groupReferenceMissing": "Grup {{source}} merujuk proxy/penyedia/grup yang tidak ada {{name}}; rujukan tersebut dihapus.",
+      "malformedField": "Bidang {{field}} pada {{source}} ({{name}}) tidak valid; nilai yang salah format dilewati saat penggabungan.",
+      "topLevelConflict": "Nilai tingkat atas {{name}} dari {{source}} bertentangan dengan anggota berprioritas lebih tinggi; nilai berprioritas lebih tinggi dipertahankan.",
+      "groupIncompatible": "Grup {{name}} dari {{source}} bertentangan dengan grup berprioritas lebih tinggi dengan pengaturan yang tidak kompatibel; grup berprioritas lebih tinggi dipertahankan.",
+      "nameRenamed": "{{source}}: entri {{name}} di {{field}} diganti namanya untuk menghindari konflik nama.",
+      "referenceDropped": "{{source}}: rujukan yang tidak ada {{name}} di {{field}} dihapus.",
+      "ruleShadowed": "Aturan dari {{source}} menutupi aturan dari {{name}} ({{field}}).",
       "unknown": "Terjadi konflik penggabungan yang tidak dikenal untuk {{name}} di {{source}} ({{field}})."
     }
   },
   "components": {
     "badge": "Paket",
     "members": "Anggota: {{count}}",
-    "primary": "Dasar: {{name}}",
     "conflicts": "Konflik: {{count}}",
     "stale": "Usang",
     "refreshed": "Diperbarui {{time}}",

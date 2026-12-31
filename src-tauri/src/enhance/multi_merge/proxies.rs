@@ -1,59 +1,192 @@
-use std::collections::HashMap;
-
 use serde_yaml_ng::{Mapping, Value};
 
-use super::{MergeContext, ensure_sequence_field};
+use super::names::TakenNames;
+use super::{ConflictCode, ConflictEntry, GLOBAL_POLICY_NAME, MemberRenames, MergeState, push_conflict};
 
-/// 返回去掉 `name` 键的浅拷贝，用于「重名但定义是否相同」的比较。
-fn strip_name(mapping: &Mapping) -> Mapping {
-    mapping
-        .iter()
-        .filter(|(k, _)| k.as_str() != Some("name"))
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .collect()
+fn same_proxy_definition(existing: &Mapping, incoming: &Mapping) -> bool {
+    let mut compared = 0usize;
+    for (key, value) in existing {
+        if key.as_str() == Some("name") {
+            continue;
+        }
+        compared += 1;
+        if incoming.get(key) != Some(value) {
+            return false;
+        }
+    }
+    incoming.iter().filter(|(key, _)| key.as_str() != Some("name")).count() == compared
 }
 
-pub(super) fn merge_proxies(ctx: &mut MergeContext, base: &mut Mapping, supp: &Mapping) {
-    if let Some(Value::Sequence(supp_proxies)) = supp.get("proxies") {
-        if supp_proxies.is_empty() {
-            return;
-        }
-        let base_seq = ensure_sequence_field(base, "proxies", &ctx.primary_name, &mut ctx.conflicts);
-        let mut existing: HashMap<String, Mapping> = base_seq
-            .iter()
-            .filter_map(|p| p.as_mapping())
-            .filter_map(|m| m.get("name").and_then(Value::as_str).map(|n| (n.to_owned(), m.clone())))
-            .collect();
+pub(super) struct ProxyInput {
+    pub(super) original_name: String,
+    pub(super) mapping: Mapping,
+}
 
-        let mut to_prepend: Vec<Value> = vec![];
-        for proxy in supp_proxies {
-            let Some(proxy_map) = proxy.as_mapping() else { continue };
-            let Some(proxy_name) = proxy_map.get("name").and_then(Value::as_str) else {
+pub(super) fn parse_member_proxies(
+    config: &Mapping,
+    member: &str,
+    conflicts: &mut Vec<ConflictEntry>,
+) -> (bool, Vec<ProxyInput>) {
+    let Some(value) = config.get("proxies") else {
+        return (false, vec![]);
+    };
+    let Value::Sequence(sequence) = value else {
+        push_conflict(
+            conflicts,
+            ConflictCode::MalformedField,
+            "proxies",
+            "<top-level>",
+            member,
+            "expected a sequence; field skipped",
+        );
+        return (false, vec![]);
+    };
+
+    let mut inputs = Vec::new();
+    for (index, item) in sequence.iter().enumerate() {
+        let label = format!("entry {}", index + 1);
+        let Some(mapping) = item.as_mapping() else {
+            push_conflict(
+                conflicts,
+                ConflictCode::MalformedField,
+                "proxies",
+                label,
+                member,
+                "proxy entry is not a mapping; skipped",
+            );
+            continue;
+        };
+        let Some(name) = mapping.get("name").and_then(Value::as_str) else {
+            push_conflict(
+                conflicts,
+                ConflictCode::MalformedField,
+                "proxies",
+                label,
+                member,
+                "proxy entry has no string name; skipped",
+            );
+            continue;
+        };
+        if name.trim().is_empty() {
+            push_conflict(
+                conflicts,
+                ConflictCode::MalformedField,
+                "proxies",
+                label,
+                member,
+                "proxy entry has an empty name; skipped",
+            );
+            continue;
+        }
+        inputs.push(ProxyInput {
+            original_name: name.to_owned(),
+            mapping: mapping.clone(),
+        });
+    }
+    (true, inputs)
+}
+
+fn insert_proxy(state: &mut MergeState, mapping: &Mapping, final_name: &str) -> usize {
+    let mut value = mapping.clone();
+    value.insert(Value::String("name".into()), Value::String(final_name.to_owned()));
+    let index = state.proxies.len();
+    state.proxy_index.insert(final_name.to_owned(), index);
+    state.policy_names.insert(final_name.to_owned());
+    state.proxies.push(value);
+    index
+}
+
+pub(super) fn stage_member_proxies(
+    state: &mut MergeState,
+    member: &str,
+    suffix_base: &str,
+    inputs: Vec<ProxyInput>,
+    taken: &mut TakenNames,
+    renames: &mut MemberRenames,
+    member_start_index: usize,
+) -> Vec<usize> {
+    let mut added = Vec::new();
+    for input in inputs {
+        let original = input.original_name;
+        if let Some(&existing_idx) = state.proxy_index.get(&original) {
+            if same_proxy_definition(&state.proxies[existing_idx], &input.mapping) {
+                continue;
+            }
+            let new_name = taken.allocate(&original, suffix_base);
+            push_conflict(
+                &mut state.conflicts,
+                ConflictCode::NameRenamed,
+                "proxies",
+                format!("{original} → {new_name}"),
+                member,
+                "renamed to a unique name to avoid a name collision",
+            );
+            if existing_idx < member_start_index {
+                renames
+                    .policy
+                    .entry(original.clone())
+                    .or_insert_with(|| new_name.clone());
+            }
+            let index = insert_proxy(state, &input.mapping, &new_name);
+            added.push(index);
+        } else if state.policy_names.contains(&original)
+            || state.proxy_provider_names.contains(&original)
+            || original == GLOBAL_POLICY_NAME
+        {
+            let new_name = taken.allocate(&original, suffix_base);
+            push_conflict(
+                &mut state.conflicts,
+                ConflictCode::NameRenamed,
+                "proxies",
+                format!("{original} → {new_name}"),
+                member,
+                "renamed to avoid a collision with an existing policy or provider name",
+            );
+            renames
+                .policy
+                .entry(original.clone())
+                .or_insert_with(|| new_name.clone());
+            let index = insert_proxy(state, &input.mapping, &new_name);
+            added.push(index);
+        } else {
+            let index = insert_proxy(state, &input.mapping, &original);
+            added.push(index);
+        }
+    }
+    added
+}
+
+pub(super) fn rewrite_member_proxy_references(
+    state: &mut MergeState,
+    member: &str,
+    added_indices: &[usize],
+    renames: &MemberRenames,
+) {
+    for &index in added_indices {
+        let proxy = &mut state.proxies[index];
+        let proxy_name = proxy.get("name").and_then(Value::as_str).unwrap_or_default().to_owned();
+        for field in ["dialer-proxy", "detour"] {
+            let Some(value) = proxy.get(field).cloned() else {
                 continue;
             };
-            let existing_def = existing.get(proxy_name).cloned();
-            match existing_def {
-                None => {
-                    existing.insert(proxy_name.to_owned(), proxy_map.clone());
-                    to_prepend.push(proxy.clone());
-                }
-                Some(primary_def) => {
-                    if strip_name(&primary_def) == strip_name(proxy_map) {
-                        continue; // 真重复，安全丢弃
+            match value {
+                Value::String(target) => {
+                    if let Some(new_name) = renames.policy.get(&target) {
+                        proxy.insert(Value::String(field.into()), Value::String(new_name.clone()));
                     }
-                    // 定义不同：重命名保底，避免 group 静默指向 primary 的同名但不同定义节点
-                    let new_name = format!("{proxy_name} [{}]", ctx.supp_name);
-                    ctx.renames.insert(proxy_name.to_owned(), new_name.clone());
-                    existing.insert(new_name.clone(), proxy_map.clone());
-                    let mut renamed = proxy_map.clone();
-                    renamed.insert(Value::String("name".into()), Value::String(new_name));
-                    to_prepend.push(Value::Mapping(renamed));
+                }
+                _ => {
+                    push_conflict(
+                        &mut state.conflicts,
+                        ConflictCode::MalformedField,
+                        "proxies",
+                        proxy_name.clone(),
+                        member,
+                        format!("`{field}` is not a string; field removed"),
+                    );
+                    proxy.remove(field);
                 }
             }
-        }
-
-        for item in to_prepend.into_iter().rev() {
-            base_seq.insert(0, item);
         }
     }
 }

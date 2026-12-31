@@ -258,8 +258,10 @@ async fn legacy_merged_json_migrates_once_and_is_archived() {
     assert_eq!(snapshot.current.as_deref(), Some(bundle::BUNDLE_UID));
     assert!(bundle::generated_path().unwrap().is_file());
     assert!(bundle::meta_path().unwrap().is_file());
+    let migrated_meta = bundle::load_meta().await.unwrap().unwrap();
+    assert_eq!(migrated_meta.version, bundle::META_VERSION);
     assert!(
-        !bundle::load_meta().await.unwrap().unwrap().validated,
+        !migrated_meta.validated,
         "migration without a runtime apply must stay unvalidated"
     );
 
@@ -461,7 +463,7 @@ async fn partial_generated_write_is_rolled_back_before_reporting_failure() {
 }
 
 #[tokio::test]
-async fn legacy_metadata_is_not_marked_validated_until_refresh_binds_it() {
+async fn metadata_without_member_fingerprint_is_refused_and_requires_bundle_recreation() {
     let _home = TempHome::new();
     let mut bundle_profiles = setup_two_members();
     bundle::upsert_item(&mut bundle_profiles);
@@ -471,28 +473,137 @@ async fn legacy_metadata_is_not_marked_validated_until_refresh_binds_it() {
         .await
         .unwrap();
     bundle::write_generated(&generated.yaml).await.unwrap();
-    let mut legacy = generated.meta.clone();
-    legacy.members_sha256 = "".into();
-    legacy.validated = false;
-    bundle::save_meta(&legacy).await.unwrap();
+    let mut unfingerprinted = generated.meta.clone();
+    unfingerprinted.members_sha256 = "".into();
+    unfingerprinted.validated = false;
+    bundle::save_meta(&unfingerprinted).await.unwrap();
 
-    assert!(bundle::is_stale(&bundle_profiles, &legacy).await.unwrap());
+    assert!(bundle::is_stale(&bundle_profiles, &unfingerprinted).await.unwrap());
     assert!(
         bundle::mark_validated().await.is_err(),
-        "legacy metadata without a member fingerprint must not be marked validated"
+        "metadata without a member fingerprint must not be marked validated"
     );
     let unchanged = bundle::load_meta().await.unwrap().unwrap();
     assert!(!unchanged.validated);
     assert!(unchanged.members_sha256.is_empty());
 
-    // Activation/refresh rewrites a trusted fingerprint first.
-    let refreshed = bundle::refresh(&bundle_profiles, true, true).await.unwrap().unwrap();
-    assert!(refreshed.regenerated);
-    let refreshed_meta = bundle::load_meta().await.unwrap().unwrap();
-    assert!(bundle::metadata_fingerprint_matches(&refreshed_meta));
-    assert!(!refreshed_meta.validated);
-    assert!(bundle::mark_validated().await.unwrap());
-    assert!(bundle::load_meta().await.unwrap().unwrap().validated);
+    let error = bundle::refresh(&bundle_profiles, true, true)
+        .await
+        .expect_err("missing fingerprints are refused, never rewritten");
+    assert!(
+        format!("{error:#}").contains("delete the bundle to repair"),
+        "{error:#}"
+    );
+    let meta_after_refusal = bundle::load_meta().await.unwrap().unwrap();
+    assert!(!meta_after_refusal.validated);
+    assert!(meta_after_refusal.members_sha256.is_empty());
+    assert_eq!(
+        read_generated(),
+        generated.yaml,
+        "a refused refresh must not touch the generated profile"
+    );
+
+    // Deleting the bundle is the repair path; members survive.
+    let draft = Draft::new(bundle_profiles);
+    let teardown = bundle::teardown(&draft).await.unwrap();
+    assert!(teardown.removed);
+    assert!(draft.latest_arc().get_item(bundle::BUNDLE_UID).is_err());
+    assert!(!bundle::generated_path().unwrap().exists());
+    assert!(!bundle::meta_path().unwrap().exists());
+    assert!(draft.latest_arc().get_item("alpha").is_ok());
+    assert!(draft.latest_arc().get_item("beta").is_ok());
+}
+
+#[tokio::test]
+async fn v1_metadata_is_rejected_and_bundle_deletion_repairs_it() {
+    let _home = TempHome::new();
+    let mut profiles = setup_two_members();
+    bundle::upsert_item(&mut profiles);
+    profiles.current = Some(bundle::BUNDLE_UID.into());
+    let draft = Draft::new(profiles);
+
+    let generated = bundle::generate(draft.latest_arc().as_ref(), &uids(&["alpha", "beta"]))
+        .await
+        .unwrap();
+    bundle::write_generated(&generated.yaml).await.unwrap();
+    let mut v1 = generated.meta.clone();
+    v1.version = 1;
+    v1.members_sha256 = bundle::members_fingerprint(1, &v1.members);
+    bundle::save_meta(&v1).await.unwrap();
+
+    let error = bundle::load_meta().await.expect_err("v1 metadata is unsupported");
+    let message = format!("{error:#}");
+    assert!(
+        message.contains("unsupported bundle metadata version 1 (expected 2)")
+            && message.contains("delete the bundle to repair"),
+        "{message}"
+    );
+    assert!(
+        bundle::refresh(draft.latest_arc().as_ref(), true, true).await.is_err(),
+        "v1 metadata must not be refreshed or migrated"
+    );
+    assert!(bundle::generated_path().unwrap().is_file());
+
+    let teardown = bundle::teardown(&draft).await.unwrap();
+    assert!(teardown.removed);
+    assert!(draft.latest_arc().get_item(bundle::BUNDLE_UID).is_err());
+    assert!(!bundle::generated_path().unwrap().exists());
+    assert!(!bundle::meta_path().unwrap().exists());
+    assert!(draft.latest_arc().get_item("alpha").is_ok());
+    assert!(draft.latest_arc().get_item("beta").is_ok());
+
+    // Recreating the bundle writes supported v2 metadata.
+    let mut repaired = draft.latest_arc().as_ref().clone();
+    bundle::upsert_item(&mut repaired);
+    let regenerated = bundle::generate(&repaired, &uids(&["alpha", "beta"])).await.unwrap();
+    assert_eq!(regenerated.meta.version, bundle::META_VERSION);
+    bundle::write(&regenerated).await.unwrap();
+    assert_eq!(bundle::load_meta().await.unwrap().unwrap().version, 2);
+}
+
+#[tokio::test]
+async fn failed_migration_profiles_save_restores_previous_artifacts() {
+    let _home = TempHome::new();
+    let profiles = setup_two_members();
+    let app_home = dirs::app_home_dir().unwrap();
+    fs::create_dir_all(&app_home).unwrap();
+    let legacy = app_home.join("merged.json");
+    fs::write(&legacy, r#"{"uids":["alpha","beta"]}"#).unwrap();
+
+    fs::create_dir_all(bundle::meta_path().unwrap().parent().unwrap()).unwrap();
+    fs::write(bundle::generated_path().unwrap(), "# previous generated\n").unwrap();
+    fs::write(bundle::meta_path().unwrap(), "# previous meta\n").unwrap();
+    // A directory at profiles.yaml makes the atomic profile save fail after the
+    // migrated artifacts have been written.
+    fs::create_dir_all(dirs::profiles_path().unwrap()).unwrap();
+
+    let draft = Draft::new(profiles);
+    let outcome = bundle::migrate_legacy(&draft, true).await.unwrap();
+    assert!(!outcome.migrated);
+    assert!(outcome.archived.is_none());
+    assert!(legacy.is_file(), "legacy state must be kept for retry");
+    assert_eq!(
+        fs::read_to_string(bundle::generated_path().unwrap()).unwrap(),
+        "# previous generated\n",
+        "generated artifact must roll back when profiles persistence fails"
+    );
+    assert_eq!(
+        fs::read_to_string(bundle::meta_path().unwrap()).unwrap(),
+        "# previous meta\n",
+        "metadata must roll back when profiles persistence fails"
+    );
+    assert!(draft.latest_arc().get_item(bundle::BUNDLE_UID).is_err());
+    assert_eq!(draft.latest_arc().current.as_deref(), Some("alpha"));
+
+    // With no prior artifacts, the same failure leaves no orphaned files behind.
+    fs::remove_file(bundle::generated_path().unwrap()).unwrap();
+    fs::remove_file(bundle::meta_path().unwrap()).unwrap();
+    let outcome = bundle::migrate_legacy(&draft, true).await.unwrap();
+    assert!(!outcome.migrated);
+    assert!(outcome.archived.is_none());
+    assert!(!bundle::generated_path().unwrap().exists());
+    assert!(!bundle::meta_path().unwrap().exists());
+    assert!(legacy.is_file());
 }
 
 #[tokio::test]
