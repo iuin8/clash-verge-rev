@@ -13,12 +13,12 @@
     {
       "path": "**/src-tauri/src/config/bundle*.rs",
       "merge_system_rule": true,
-      "rule": "Profile Bundle metadata contract: `META_VERSION = 2` means single priority order (members high→low). Do not add v1 compatibility/migration branches or legacy empty-fingerprint tolerance without an explicit user decision. Validate version and non-empty matching member/source/generated fingerprints; keep generated→meta write order, artifact snapshot/restore rollback, validation gate, and `validated` only after apply. Parse each member file from bytes read once (no double read/TOCTOU)."
+      "rule": "Profile Bundle metadata contract: `META_VERSION = 2` means single priority order (members high→low). Do not add v1 compatibility/migration branches or legacy empty-fingerprint tolerance without an explicit user decision. Validate version and non-empty matching member/source/generated fingerprints; keep generated→meta write order, artifact snapshot/restore rollback, validation gate, and `validated` only after apply. Parse each member file from bytes read once (no double read/TOCTOU).\nBundle priority is the Profile card order: generation canonicalizes members by profiles.items order, and is_stale flags order drift so the existing stale badge + refresh flow applies it. Do not add a separate priority/sync state or command."
     },
     {
       "path": "**/src-tauri/src/config/bundle/**",
       "merge_system_rule": true,
-      "rule": "Profile Bundle lifecycle invariants: no v1 metadata compatibility path; unsupported versions must fail clearly with delete-bundle repair path. Keep rollback of artifacts on profiles-save failure, single-read member parsing, and freshness based on source/generated fingerprints. Do not introduce silent migration/transitional compatibility layers."
+      "rule": "Profile Bundle lifecycle invariants: no v1 metadata compatibility path; unsupported versions must fail clearly with delete-bundle repair path. Keep rollback of artifacts on profiles-save failure, single-read member parsing, and freshness based on source/generated fingerprints. Do not introduce silent migration/transitional compatibility layers.\nBundle priority is the Profile card order: generation canonicalizes members by profiles.items order, and is_stale flags order drift so the existing stale badge + refresh flow applies it. Do not add a separate priority/sync state or command."
     },
     {
       "path": "**/src/components/profile/bundle-*.tsx",

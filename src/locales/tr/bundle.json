@@ -37,7 +37,7 @@
       "members": "Öncelik (yüksek → düşük)",
       "conflicts": "Çakışmalar",
       "noConflicts": "Bildirilen çakışma yok.",
-      "stale": "Paket oluşturulduktan sonra üyeler değişti. Yeniden oluşturmak için yenileyin.",
+      "stale": "Paket oluşturulduktan sonra üyeler veya öncelik sırası değişti. Yeniden oluşturmak için yenileyin.",
       "missing": "Profil eksik"
     },
     "notices": {

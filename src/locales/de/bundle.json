@@ -37,7 +37,7 @@
       "members": "Priorität (hoch → niedrig)",
       "conflicts": "Konflikte",
       "noConflicts": "Es wurden keine Konflikte gemeldet.",
-      "stale": "Die Mitglieder haben sich seit der Generierung geändert. Aktualisieren Sie das Bündel.",
+      "stale": "Mitglieder oder Prioritätsreihenfolge haben sich seit der Generierung geändert. Aktualisieren Sie das Bündel.",
       "missing": "Profil fehlt"
     },
     "notices": {

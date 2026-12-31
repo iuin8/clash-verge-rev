@@ -7,7 +7,7 @@
 //! `bundles/bundle-main.yaml`, outside `profiles.yaml`, so an upstream sync
 //! cannot silently drop it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -327,11 +327,12 @@ pub async fn remove_artifacts() -> Result<()> {
 /// Clash profile; bundle state is not embedded in it.
 pub async fn generate(profiles: &IProfiles, members: &[String]) -> Result<GeneratedBundle> {
     validate_members(profiles, members)?;
+    let members = members_in_profile_order(profiles, members);
 
     let mut configs: Vec<Mapping> = Vec::with_capacity(members.len());
     let mut names: Vec<&str> = Vec::with_capacity(members.len());
     let mut sources = BTreeMap::new();
-    for uid in members {
+    for uid in &members {
         let item = profiles.get_item(uid)?;
         let path = member_path(uid, item)?;
         let bytes = fs::read(&path)
@@ -352,9 +353,9 @@ pub async fn generate(profiles: &IProfiles, members: &[String]) -> Result<Genera
     Ok(GeneratedBundle {
         meta: BundleMeta {
             version: META_VERSION,
-            members: members.to_vec(),
+            members: members.clone(),
             sources,
-            members_sha256: members_fingerprint(META_VERSION, members),
+            members_sha256: members_fingerprint(META_VERSION, &members),
             generated_sha256: sha256_hex(yaml.as_bytes()),
             validated: false,
             conflicts: conflicts.clone(),
@@ -365,12 +366,31 @@ pub async fn generate(profiles: &IProfiles, members: &[String]) -> Result<Genera
     })
 }
 
+/// Bundle priority is always the Profile grid/order, never a separate order.
+fn members_in_profile_order(profiles: &IProfiles, members: &[String]) -> Vec<String> {
+    let mut remaining: HashSet<&str> = members.iter().map(String::as_str).collect();
+    let mut ordered = Vec::with_capacity(members.len());
+    for item in profiles.items.as_deref().unwrap_or_default() {
+        let Some(uid) = item.uid.as_deref() else {
+            continue;
+        };
+        if remaining.remove(uid) {
+            ordered.push(uid.to_owned().into());
+        }
+    }
+    ordered
+}
+
 pub async fn is_stale(profiles: &IProfiles, meta: &BundleMeta) -> Result<bool> {
     if profiles.get_item(BUNDLE_UID).is_err() {
         return Ok(true);
     }
     // A missing or mismatched member/order fingerprint is never fresh.
     if !metadata_fingerprint_matches(meta) {
+        return Ok(true);
+    }
+    // Priority is the card order; a stale generated snapshot must be refreshed.
+    if members_in_profile_order(profiles, &meta.members) != meta.members {
         return Ok(true);
     }
     // An unvalidated pair is only dangerous while it is the active profile: a

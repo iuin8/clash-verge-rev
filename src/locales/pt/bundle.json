@@ -37,7 +37,7 @@
       "members": "Prioridade (alta → baixa)",
       "conflicts": "Conflitos",
       "noConflicts": "Nenhum conflito foi relatado.",
-      "stale": "Os membros mudaram desde que o pacote foi gerado. Atualize para regenerar.",
+      "stale": "Os membros ou a ordem de prioridade mudaram desde que o pacote foi gerado. Atualize para regenerar.",
       "missing": "Perfil ausente"
     },
     "notices": {

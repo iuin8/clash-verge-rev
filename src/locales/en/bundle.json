@@ -37,7 +37,7 @@
       "members": "Priority (high → low)",
       "conflicts": "Conflicts",
       "noConflicts": "No conflicts were reported.",
-      "stale": "Members changed since the bundle was generated. Refresh it to regenerate.",
+      "stale": "Members or priority order changed since the bundle was generated. Refresh it to regenerate.",
       "missing": "Missing profile"
     },
     "notices": {

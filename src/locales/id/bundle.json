@@ -37,7 +37,7 @@
       "members": "Prioritas (tinggi → rendah)",
       "conflicts": "Konflik",
       "noConflicts": "Tidak ada konflik yang dilaporkan.",
-      "stale": "Anggota berubah sejak paket dibuat. Segarkan untuk membuat ulang.",
+      "stale": "Anggota atau urutan prioritas berubah sejak paket dibuat. Segarkan untuk membuat ulang.",
       "missing": "Profil hilang"
     },
     "notices": {

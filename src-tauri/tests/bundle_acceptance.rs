@@ -314,7 +314,11 @@ async fn failed_update_can_restore_the_previous_artifacts_before_any_runtime_reb
     let old_meta = fs::read(bundle::meta_path().unwrap()).unwrap();
 
     let snapshot = bundle::snapshot_artifacts().await.unwrap();
-    let mut proposed = bundle::generate(&profiles, &uids(&["beta", "alpha"])).await.unwrap();
+    let mut proposed_profiles = profiles.clone();
+    proposed_profiles.items.as_mut().unwrap().swap(0, 1);
+    let mut proposed = bundle::generate(&proposed_profiles, &uids(&["alpha", "beta"]))
+        .await
+        .unwrap();
     proposed.meta.validated = true;
     bundle::write(&proposed).await.unwrap();
     assert_ne!(fs::read(bundle::generated_path().unwrap()).unwrap(), old_generated);
@@ -412,6 +416,44 @@ async fn metadata_member_order_tampering_invalidates_freshness() {
         generated_before,
         "refusing a tampered refresh must not touch artifacts"
     );
+}
+
+#[tokio::test]
+async fn priority_follows_profile_card_order_and_detects_order_drift() {
+    let _home = TempHome::new();
+    let mut profiles = setup_two_members();
+    bundle::upsert_item(&mut profiles);
+    profiles.current = Some(bundle::BUNDLE_UID.into());
+
+    // Input order is irrelevant: generation always follows the Profile card order.
+    let mut generated = bundle::generate(&profiles, &uids(&["beta", "alpha"])).await.unwrap();
+    assert_eq!(generated.meta.members, uids(&["alpha", "beta"]));
+    generated.meta.validated = true;
+    bundle::write(&generated).await.unwrap();
+    let before = fs::read(bundle::generated_path().unwrap()).unwrap();
+    let meta = bundle::load_meta().await.unwrap().unwrap();
+    assert!(!bundle::is_stale(&profiles, &meta).await.unwrap());
+
+    // Dragging a card changes the desired priority; the snapshot becomes stale.
+    profiles.items.as_mut().unwrap().swap(0, 1);
+    assert!(
+        bundle::is_stale(&profiles, &meta).await.unwrap(),
+        "card-order drift must mark the generated bundle stale"
+    );
+    let refreshed = bundle::refresh(&profiles, false, true).await.unwrap().unwrap();
+    assert!(refreshed.regenerated);
+    assert_eq!(refreshed.meta.members, uids(&["beta", "alpha"]));
+    bundle::mark_validated().await.unwrap();
+    let after = fs::read(bundle::generated_path().unwrap()).unwrap();
+    assert_ne!(before, after);
+    let text = std::string::String::from_utf8(after).unwrap();
+    assert!(
+        text.find("name: beta").unwrap() < text.find("name: alpha").unwrap(),
+        "generated priority must follow the new card order"
+    );
+    let meta = bundle::load_meta().await.unwrap().unwrap();
+    assert_eq!(meta.members, uids(&["beta", "alpha"]));
+    assert!(!bundle::is_stale(&profiles, &meta).await.unwrap());
 }
 
 #[tokio::test]

@@ -376,6 +376,7 @@ const ProfilePage = () => {
         errorNotice: false,
       })
       mutateProfiles()
+      void refreshBundleQueries()
     } catch (error) {
       setProfileDndRevision((revision) => revision + 1)
       showNotice.error(error)
