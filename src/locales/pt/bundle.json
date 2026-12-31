@@ -10,9 +10,7 @@
       "editMembers": "Editar membros",
       "conflicts": "Conflitos",
       "refresh": "Atualizar pacote",
-      "delete": "Excluir pacote",
-      "moveUp": "Mover {{name}} para cima",
-      "moveDown": "Mover {{name}} para baixo"
+      "delete": "Excluir pacote"
     },
     "confirm": {
       "create": {

@@ -10,9 +10,7 @@
       "editMembers": "Edit members",
       "conflicts": "Conflicts",
       "refresh": "Refresh bundle",
-      "delete": "Delete bundle",
-      "moveUp": "Move up {{name}}",
-      "moveDown": "Move down {{name}}"
+      "delete": "Delete bundle"
     },
     "confirm": {
       "create": {

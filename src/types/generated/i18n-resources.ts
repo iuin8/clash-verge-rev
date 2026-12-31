@@ -17,8 +17,6 @@ export interface TranslationResources {
           conflicts: string
           delete: string
           editMembers: string
-          moveDown: string
-          moveUp: string
           refresh: string
         }
         batch: {

@@ -10,9 +10,7 @@
       "editMembers": "ویرایش اعضا",
       "conflicts": "تضادها",
       "refresh": "تازه‌سازی بسته",
-      "delete": "حذف بسته",
-      "moveUp": "انتقال {{name}} به بالا",
-      "moveDown": "انتقال {{name}} به پایین"
+      "delete": "حذف بسته"
     },
     "confirm": {
       "create": {

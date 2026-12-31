@@ -1000,7 +1000,6 @@ const ProfilePage = () => {
           busy={bundle.busy}
           onCancel={bundle.cancelConfirm}
           onConfirm={bundle.confirmBundle}
-          onMoveMember={bundle.moveMember}
         />
       )}
       <BaseDialog

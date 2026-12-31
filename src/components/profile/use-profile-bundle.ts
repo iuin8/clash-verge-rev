@@ -100,27 +100,16 @@ const isSubscriptionItem = (item: IProfileItem) =>
  */
 export const selectAllBundleProfiles = (
   profileItems: IProfileItem[],
-  orderedUids: readonly string[],
+  selectedProfiles: ReadonlySet<string>,
 ): string[] => {
   const selectable = selectableBundleProfiles(profileItems)
   const subscriptions = selectable.filter(isSubscriptionItem)
-  const selectableUids = new Set(selectable.map((item) => item.uid!))
-  const existing = orderedUids.filter((uid) => selectableUids.has(uid))
   const keptSubscription =
-    subscriptions.find((item) => existing.includes(item.uid!)) ??
+    subscriptions.find((item) => selectedProfiles.has(item.uid!)) ??
     subscriptions[0]
-  const targetUids = new Set([
-    ...selectable
-      .filter((item) => !isSubscriptionItem(item))
-      .map((item) => item.uid!),
-    ...(keptSubscription?.uid ? [keptSubscription.uid] : []),
-  ])
-  const kept = existing.filter((uid) => targetUids.has(uid))
-  const keptSet = new Set(kept)
-  const added = selectable
-    .filter((item) => targetUids.has(item.uid!) && !keptSet.has(item.uid!))
+  return selectable
+    .filter((item) => !isSubscriptionItem(item) || item === keptSubscription)
     .map((item) => item.uid!)
-  return [...kept, ...added]
 }
 
 export type BundleSelectionState = 'none' | 'partial' | 'all'
@@ -148,79 +137,37 @@ export const bundleSelectionState = (
 }
 
 export const toggleBundleProfileSelection = (
-  orderedUids: readonly string[],
+  selectedProfiles: ReadonlySet<string>,
   uid: string,
-): { uids: string[]; refused: boolean } => {
-  if (orderedUids.includes(uid)) {
-    return {
-      uids: orderedUids.filter((candidate) => candidate !== uid),
-      refused: false,
-    }
+): { selected: Set<string>; refused: boolean } => {
+  const selected = new Set(selectedProfiles)
+  if (selected.has(uid)) {
+    selected.delete(uid)
+    return { selected, refused: false }
   }
-  const hasOtherSubscription = orderedUids.some((candidate) =>
+  const hasOtherSubscription = [...selected].some((candidate) =>
     isOpenP2pSubscriptionUid(candidate),
   )
   if (isOpenP2pSubscriptionUid(uid) && hasOtherSubscription) {
-    return { uids: [...orderedUids], refused: true }
+    return { selected, refused: true }
   }
-  return { uids: [...orderedUids, uid], refused: false }
+  selected.add(uid)
+  return { selected, refused: false }
 }
 
 /** The bundle draft may carry one subscription even if a stale selection has more. */
 export const selectedBundleMembers = (
   profileItems: IProfileItem[],
-  orderedUids: readonly string[],
+  selectedProfiles: ReadonlySet<string>,
 ): BundleDraftMember[] => {
-  const byUid = new Map(
-    profileItems
-      .filter((item) => item.uid && !isBundleUid(item.uid))
-      .map((item) => [item.uid!, item]),
+  const selected = profileItems.filter(
+    (item) =>
+      item.uid && !isBundleUid(item.uid) && selectedProfiles.has(item.uid),
   )
-  const members: BundleDraftMember[] = []
-  let subscriptionSeen = false
-  for (const uid of orderedUids) {
-    const item = byUid.get(uid)
-    if (!item) continue
-    if (isSubscriptionItem(item)) {
-      if (subscriptionSeen) continue
-      subscriptionSeen = true
-    }
-    members.push({ uid, name: item.name || uid })
-  }
-  return members
-}
-
-/** Edit mode starts from the persisted priority order (highest first). */
-export const initialBundleMemberOrder = (
-  members: readonly BundleMemberView[],
-): string[] => members.map((member) => member.uid)
-
-/**
- * Swaps two adjacent visible members inside the explicit order, keeping
- * unresolved entries that the draft projection filters out in place.
- * Returns the same reference when the move is outside the list bounds.
- */
-export const moveBundleMember = (
-  order: readonly string[],
-  visibleUids: readonly string[],
-  index: number,
-  delta: -1 | 1,
-): string[] => {
-  const target = index + delta
-  if (
-    index < 0 ||
-    index >= visibleUids.length ||
-    target < 0 ||
-    target >= visibleUids.length
-  ) {
-    return order as string[]
-  }
-  const first = order.indexOf(visibleUids[index])
-  const second = order.indexOf(visibleUids[target])
-  if (first < 0 || second < 0) return order as string[]
-  const next = [...order]
-  ;[next[first], next[second]] = [next[second], next[first]]
-  return next
+  const subscription = selected.find(isSubscriptionItem)
+  return selected
+    .filter((item) => !isSubscriptionItem(item) || item === subscription)
+    .map((item) => ({ uid: item.uid!, name: item.name || item.uid! }))
 }
 
 interface Options {
@@ -250,13 +197,13 @@ export function useProfileBundle({
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<BundleConfirmState | null>(null)
-  // Explicit priority draft order: highest priority first. Selection membership
-  // is derived from this order so toggles never reorder existing members.
-  const [memberOrder, setMemberOrder] = useState<string[]>([])
-  const memberOrderRef = useRef(memberOrder)
-  const updateMemberOrder = useCallback((next: string[]) => {
-    memberOrderRef.current = next
-    setMemberOrder(next)
+  const [selectedProfiles, setSelectedProfiles] = useState<Set<string>>(
+    () => new Set(),
+  )
+  const selectedProfilesRef = useRef(selectedProfiles)
+  const updateSelection = useCallback((next: Set<string>) => {
+    selectedProfilesRef.current = next
+    setSelectedProfiles(next)
   }, [])
 
   const viewQuery = useQuery({
@@ -351,10 +298,9 @@ export function useProfileBundle({
     [profileItems],
   )
   const selectedMembers = useMemo<BundleDraftMember[]>(
-    () => selectedBundleMembers(profileItems, memberOrder),
-    [profileItems, memberOrder],
+    () => selectedBundleMembers(profileItems, selectedProfiles),
+    [profileItems, selectedProfiles],
   )
-  const selectedProfiles = useMemo(() => new Set(memberOrder), [memberOrder])
   const isBundleItem = useCallback(
     (uid?: string | null) => isBundleUid(uid),
     [],
@@ -367,38 +313,33 @@ export function useProfileBundle({
     })
   }
 
-  const moveMember = (index: number, delta: -1 | 1) => {
-    const order = memberOrderRef.current
-    const visibleUids = selectedBundleMembers(profileItems, order).map(
-      (member) => member.uid,
-    )
-    const moved = moveBundleMember(order, visibleUids, index, delta)
-    if (moved === order) return
-    updateMemberOrder(moved)
-  }
-
   const toggleSelection = useCallback(
     (uid: string) => {
-      const result = toggleBundleProfileSelection(memberOrderRef.current, uid)
+      const result = toggleBundleProfileSelection(
+        selectedProfilesRef.current,
+        uid,
+      )
       if (result.refused) {
         showNotice.error(
           'openp2p.upstream.profiles.page.feedback.errors.openp2pBundleLimit',
         )
         return
       }
-      updateMemberOrder(result.uids)
+      updateSelection(result.selected)
     },
-    [updateMemberOrder],
+    [updateSelection],
   )
 
   const selectAll = () => {
-    updateMemberOrder(
-      selectAllBundleProfiles(profileItems, memberOrderRef.current),
+    updateSelection(
+      new Set(
+        selectAllBundleProfiles(profileItems, selectedProfilesRef.current),
+      ),
     )
   }
 
   const clearSelection = () => {
-    updateMemberOrder([])
+    updateSelection(new Set())
   }
 
   const confirmBundleAction = useLockFn(async () => {
@@ -419,7 +360,7 @@ export function useProfileBundle({
       )
       setConfirm(null)
       setEditMode(false)
-      updateMemberOrder([])
+      updateSelection(new Set())
       onSelectionCleared()
       showNotice.success(
         confirm.mode === 'overwrite'
@@ -437,11 +378,13 @@ export function useProfileBundle({
   const editMembers = () => {
     setDetailsOpen(false)
     setEditMode(true)
-    const ordered = initialBundleMemberOrder(viewRef.current?.members ?? [])
-    const subscription = ordered.find((uid) => isOpenP2pSubscriptionUid(uid))
-    updateMemberOrder(
-      ordered.filter(
-        (uid) => !isOpenP2pSubscriptionUid(uid) || uid === subscription,
+    const uids = (viewRef.current?.members ?? []).map((member) => member.uid)
+    const subscription = uids.find((uid) => isOpenP2pSubscriptionUid(uid))
+    updateSelection(
+      new Set(
+        uids.filter(
+          (uid) => !isOpenP2pSubscriptionUid(uid) || uid === subscription,
+        ),
       ),
     )
     onEditMembers()
@@ -523,7 +466,6 @@ export function useProfileBundle({
     selectedProfiles,
     isBundleItem,
     requestBundleAction,
-    moveMember,
     toggleSelection,
     selectAll,
     clearSelection,

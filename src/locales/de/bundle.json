@@ -10,9 +10,7 @@
       "editMembers": "Mitglieder bearbeiten",
       "conflicts": "Konflikte",
       "refresh": "Bündel aktualisieren",
-      "delete": "Bündel löschen",
-      "moveUp": "{{name}} nach oben verschieben",
-      "moveDown": "{{name}} nach unten verschieben"
+      "delete": "Bündel löschen"
     },
     "confirm": {
       "create": {

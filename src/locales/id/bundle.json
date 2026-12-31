@@ -10,9 +10,7 @@
       "editMembers": "Edit anggota",
       "conflicts": "Konflik",
       "refresh": "Segarkan paket",
-      "delete": "Hapus paket",
-      "moveUp": "Pindahkan {{name}} ke atas",
-      "moveDown": "Pindahkan {{name}} ke bawah"
+      "delete": "Hapus paket"
     },
     "confirm": {
       "create": {

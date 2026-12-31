@@ -10,9 +10,7 @@
       "editMembers": "تعديل الأعضاء",
       "conflicts": "التعارضات",
       "refresh": "تحديث الحزمة",
-      "delete": "حذف الحزمة",
-      "moveUp": "نقل {{name}} لأعلى",
-      "moveDown": "نقل {{name}} لأسفل"
+      "delete": "حذف الحزمة"
     },
     "confirm": {
       "create": {

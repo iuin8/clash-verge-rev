@@ -10,9 +10,7 @@
       "editMembers": "멤버 편집",
       "conflicts": "충돌",
       "refresh": "번들 새로고침",
-      "delete": "번들 삭제",
-      "moveUp": "{{name}} 위로 이동",
-      "moveDown": "{{name}} 아래로 이동"
+      "delete": "번들 삭제"
     },
     "confirm": {
       "create": {

@@ -10,8 +10,6 @@ export const translationKeys = [
   'bundle.page.actions.conflicts',
   'bundle.page.actions.refresh',
   'bundle.page.actions.delete',
-  'bundle.page.actions.moveUp',
-  'bundle.page.actions.moveDown',
   'bundle.page.confirm.create.title',
   'bundle.page.confirm.create.message',
   'bundle.page.confirm.overwrite.title',

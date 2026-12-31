@@ -241,6 +241,7 @@ pub async fn refresh_bundle() -> CmdResult<BundleRefreshReport> {
                 .await
                 .map_err(|error| error.to_string())
         },
+        local_bundle_needs_finalize,
         finalize_manual_bundle_refresh,
     )
     .await?;
@@ -256,16 +257,55 @@ pub async fn refresh_bundle() -> CmdResult<BundleRefreshReport> {
     Ok(report)
 }
 
+/// True when the local bundle is missing or cannot be proven fresh, so a
+/// no-update remote refresh must still finalize. Errors fail safe toward
+/// finalizing; an absent bundle item is treated as no bundle.
+async fn local_bundle_needs_finalize() -> bool {
+    let profiles = Config::profiles().await;
+    let snapshot = profiles.latest_arc();
+    if snapshot.get_item(bundle::BUNDLE_UID).is_err() {
+        return false;
+    }
+    let meta = match bundle::load_meta().await {
+        Ok(Some(meta)) => meta,
+        Ok(None) => return true,
+        Err(error) => {
+            logging!(
+                warn,
+                Type::Cmd,
+                "failed to load bundle metadata while checking local staleness; finalizing: {error:#}"
+            );
+            return true;
+        }
+    };
+    match bundle::is_stale(&snapshot, &meta).await {
+        Ok(stale) => stale,
+        Err(error) => {
+            logging!(
+                warn,
+                Type::Cmd,
+                "failed to check local bundle staleness; finalizing: {error:#}"
+            );
+            true
+        }
+    }
+}
+
 /// Orchestration seam: fetch/persist every remote member sequentially, then call
-/// `finalize` exactly once. No bundle regeneration/apply happens per member.
-async fn refresh_bundle_flow<Update, UpdateFut, Finalize, FinalizeFut>(
+/// `finalize` exactly once unless no remote member produced content and the
+/// injected local freshness check reports the existing bundle is fresh. No
+/// bundle regeneration/apply happens per member.
+async fn refresh_bundle_flow<Update, UpdateFut, Check, CheckFut, Finalize, FinalizeFut>(
     remote_members: Vec<String>,
     mut update: Update,
+    local_needs_finalize: Check,
     finalize: Finalize,
 ) -> CmdResult<BundleRefreshReport>
 where
     Update: FnMut(String) -> UpdateFut + Send,
     UpdateFut: std::future::Future<Output = std::result::Result<bool, std::string::String>> + Send,
+    Check: FnOnce() -> CheckFut + Send,
+    CheckFut: std::future::Future<Output = bool> + Send,
     Finalize: FnOnce() -> FinalizeFut + Send,
     FinalizeFut: std::future::Future<Output = CmdResult<bool>> + Send,
 {
@@ -296,8 +336,8 @@ where
         }
     }
 
-    if had_remote && updated.is_empty() {
-        // Nothing changed on disk; regeneration/apply would be a no-op.
+    if had_remote && updated.is_empty() && !local_needs_finalize().await {
+        // Nothing changed on disk and the local bundle is fresh; skip.
         logging!(
             warn,
             Type::Cmd,
@@ -569,6 +609,7 @@ mod tests {
                     }
                 }
             },
+            || async { unreachable!("freshness check only runs when no member updated") },
             move || async move {
                 finalize_counter.fetch_add(1, Ordering::SeqCst);
                 Ok(true)
@@ -603,7 +644,44 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn all_remote_failures_skip_finalize_but_keep_the_report() {
+    async fn all_remote_failures_with_fresh_local_bundle_skip_finalize_but_keep_the_report() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+
+        let checks = Arc::new(AtomicUsize::new(0));
+        let finalizes = Arc::new(AtomicUsize::new(0));
+        let check_counter = Arc::clone(&checks);
+        let finalize_counter = Arc::clone(&finalizes);
+        let report = refresh_bundle_flow(
+            vec![String::from("remote-a"), String::from("remote-b")],
+            |_uid: String| async move { Err(std::string::String::from("offline")) },
+            move || async move {
+                check_counter.fetch_add(1, Ordering::SeqCst);
+                false
+            },
+            move || async move {
+                finalize_counter.fetch_add(1, Ordering::SeqCst);
+                Ok(false)
+            },
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(checks.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            finalizes.load(Ordering::SeqCst),
+            0,
+            "all remote members failed with a fresh local bundle: skip finalize/apply"
+        );
+        assert!(report.updated.is_empty());
+        assert_eq!(report.failed.len(), 2);
+        assert!(!report.regenerated);
+    }
+
+    #[tokio::test]
+    async fn all_remote_failures_with_stale_or_missing_local_bundle_finalize_once() {
         use std::sync::{
             Arc,
             atomic::{AtomicUsize, Ordering},
@@ -614,9 +692,10 @@ mod tests {
         let report = refresh_bundle_flow(
             vec![String::from("remote-a"), String::from("remote-b")],
             |_uid: String| async move { Err(std::string::String::from("offline")) },
+            || async { true },
             move || async move {
                 finalize_counter.fetch_add(1, Ordering::SeqCst);
-                Ok(false)
+                Ok(true)
             },
         )
         .await
@@ -624,12 +703,12 @@ mod tests {
 
         assert_eq!(
             finalizes.load(Ordering::SeqCst),
-            0,
-            "all remote members failed: no files changed, so no finalize/apply"
+            1,
+            "a stale/missing local bundle must still be regenerated once"
         );
         assert!(report.updated.is_empty());
         assert_eq!(report.failed.len(), 2);
-        assert!(!report.regenerated);
+        assert!(report.regenerated);
     }
 
     #[tokio::test]
@@ -644,6 +723,7 @@ mod tests {
         let report = refresh_bundle_flow(
             Vec::new(),
             |_uid: String| async move { Ok(true) },
+            || async { unreachable!("freshness check only runs when all remote updates produced no content") },
             move || async move {
                 finalize_counter.fetch_add(1, Ordering::SeqCst);
                 Ok(true)
@@ -673,6 +753,7 @@ mod tests {
                     Ok(true)
                 }
             },
+            || async { unreachable!("freshness check only runs when every remote update produced no content") },
             || async { Ok(true) },
         )
         .await
@@ -690,7 +771,44 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn all_skipped_updates_skip_finalize() {
+    async fn all_skipped_updates_with_fresh_local_bundle_skip_finalize() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+
+        let checks = Arc::new(AtomicUsize::new(0));
+        let finalizes = Arc::new(AtomicUsize::new(0));
+        let check_counter = Arc::clone(&checks);
+        let finalize_counter = Arc::clone(&finalizes);
+        let report = refresh_bundle_flow(
+            vec![String::from("remote-a"), String::from("remote-b")],
+            |_uid: String| async move { Ok(false) },
+            move || async move {
+                check_counter.fetch_add(1, Ordering::SeqCst);
+                false
+            },
+            move || async move {
+                finalize_counter.fetch_add(1, Ordering::SeqCst);
+                Ok(true)
+            },
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(checks.load(Ordering::SeqCst), 1);
+        assert!(report.updated.is_empty());
+        assert_eq!(report.failed.len(), 2);
+        assert!(!report.regenerated);
+        assert_eq!(
+            finalizes.load(Ordering::SeqCst),
+            0,
+            "nothing persisted and local bundle is fresh: regeneration/apply is unnecessary"
+        );
+    }
+
+    #[tokio::test]
+    async fn all_skipped_updates_with_stale_or_missing_local_bundle_finalize_once() {
         use std::sync::{
             Arc,
             atomic::{AtomicUsize, Ordering},
@@ -701,6 +819,7 @@ mod tests {
         let report = refresh_bundle_flow(
             vec![String::from("remote-a"), String::from("remote-b")],
             |_uid: String| async move { Ok(false) },
+            || async { true },
             move || async move {
                 finalize_counter.fetch_add(1, Ordering::SeqCst);
                 Ok(true)
@@ -711,11 +830,12 @@ mod tests {
 
         assert!(report.updated.is_empty());
         assert_eq!(report.failed.len(), 2);
-        assert!(!report.regenerated);
+        assert!(report.failed.iter().all(|failure| failure.message.contains("skipped")));
+        assert!(report.regenerated);
         assert_eq!(
             finalizes.load(Ordering::SeqCst),
-            0,
-            "nothing persisted: regeneration/apply is unnecessary"
+            1,
+            "a stale/missing local bundle must still be regenerated once"
         );
     }
 }

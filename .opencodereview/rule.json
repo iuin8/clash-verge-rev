@@ -23,12 +23,12 @@
     {
       "path": "**/src/components/profile/bundle-*.tsx",
       "merge_system_rule": true,
-      "rule": "Profile Bundle UI invariants: the ordered member list is priority high→low. Do not show Base/primary/fallback roles or special-case members[0]. Keep explicit priority draft order; toggling selection must not reorder existing members; new members append; move up/down controls must be accessible and submit ordered uids. Keep all 14 locale conflict keys in sync with Rust ConflictCode."
+      "rule": "Profile Bundle UI invariants: the ordered member list is priority high→low. Do not show Base/primary/fallback roles or special-case members[0]. Keep explicit priority draft order; toggling selection must not reorder existing members; new members append; move up/down controls must be accessible and submit ordered uids. Keep all 14 locale conflict keys in sync with Rust ConflictCode.\nBundle priority is the built-in Profile card drag order (`profileItems` / `profiles.yaml` items order). Selected profiles are a UID membership set only; `selectedMembers` must be derived from `profileItems` order. Never add a separate member-order state or move-up/move-down controls to confirm dialogs; confirmation dialogs are read-only (list + diff)."
     },
     {
       "path": "**/src/components/profile/use-profile-bundle.ts",
       "merge_system_rule": true,
-      "rule": "Profile Bundle priority state invariants: explicit ordered UID draft is the source of truth; edit initializes from view.members order; selection changes never reorder existing members; new selections append; confirm submits the ordered UID list; dialog diff uses the same order. No Base/primary semantics; keep conflictMessage keyed to Rust ConflictCode."
+      "rule": "Profile Bundle priority state invariants: explicit ordered UID draft is the source of truth; edit initializes from view.members order; selection changes never reorder existing members; new selections append; confirm submits the ordered UID list; dialog diff uses the same order. No Base/primary semantics; keep conflictMessage keyed to Rust ConflictCode.\nBundle priority is the built-in Profile card drag order (`profileItems` / `profiles.yaml` items order). Selected profiles are a UID membership set only; `selectedMembers` must be derived from `profileItems` order. Never add a separate member-order state or move-up/move-down controls to confirm dialogs; confirmation dialogs are read-only (list + diff)."
     }
   ]
 }

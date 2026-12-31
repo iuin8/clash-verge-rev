@@ -8,8 +8,6 @@ import {
   conflictMessage,
   conflictRowKey,
   diffMembers,
-  initialBundleMemberOrder,
-  moveBundleMember,
   numberedMembers,
   selectableBundleProfiles,
   selectAllBundleProfiles,
@@ -62,7 +60,6 @@ const viewMember = (uid: string, name = uid): BundleMemberView => ({
 interface BundleLocale {
   page: {
     details: { members: string; primary?: string }
-    actions: { moveUp: string; moveDown: string }
     confirm: { create: { message: string }; overwrite: { message: string } }
     conflict: Record<string, string>
   }
@@ -87,56 +84,62 @@ it('offers subscription cards as selectable members but not the bundle', () => {
   ])
 })
 
-it('select-all picks every ordinary profile and at most one subscription', () => {
-  expect(selectAllBundleProfiles(items, [])).toEqual([
+it('select-all picks every ordinary profile and at most one subscription in card order', () => {
+  expect(selectAllBundleProfiles(items, new Set())).toEqual([
     'normal-a',
     'op2p-sub-alpha',
     'normal-b',
   ])
 })
 
-it('select-all keeps the selected subscription and existing priority order', () => {
-  expect(selectAllBundleProfiles(items, ['normal-b', 'op2p-sub-beta'])).toEqual(
-    ['normal-b', 'op2p-sub-beta', 'normal-a'],
-  )
+it('select-all keeps the selected subscription and returns profile order', () => {
+  expect(
+    selectAllBundleProfiles(items, new Set(['normal-b', 'op2p-sub-beta'])),
+  ).toEqual(['normal-a', 'normal-b', 'op2p-sub-beta'])
 })
 
-it('refuses a second subscription and keeps the ordered selection intact', () => {
+it('refuses a second subscription without changing the selection', () => {
   const first = toggleBundleProfileSelection(
-    ['normal-a', 'op2p-sub-alpha'],
+    new Set(['normal-a', 'op2p-sub-alpha']),
     'op2p-sub-beta',
   )
   expect(first.refused).toBe(true)
-  expect(first.uids).toEqual(['normal-a', 'op2p-sub-alpha'])
+  expect([...first.selected].sort()).toEqual(['normal-a', 'op2p-sub-alpha'])
 })
 
 it('lets the selected subscription be deselected and replaced', () => {
   const deselected = toggleBundleProfileSelection(
-    ['op2p-sub-alpha'],
+    new Set(['op2p-sub-alpha']),
     'op2p-sub-alpha',
   )
   expect(deselected.refused).toBe(false)
-  expect(deselected.uids).toEqual([])
+  expect(deselected.selected.size).toBe(0)
 
   const replaced = toggleBundleProfileSelection(
-    deselected.uids,
+    deselected.selected,
     'op2p-sub-beta',
   )
   expect(replaced.refused).toBe(false)
-  expect(replaced.uids).toEqual(['op2p-sub-beta'])
+  expect([...replaced.selected]).toEqual(['op2p-sub-beta'])
 })
 
-it('toggling members never reorders existing members and appends new ones', () => {
-  const initial = ['normal-b', 'normal-a']
-  const added = toggleBundleProfileSelection(initial, 'op2p-sub-alpha')
-  expect(added.uids).toEqual(['normal-b', 'normal-a', 'op2p-sub-alpha'])
-  expect(initial).toEqual(['normal-b', 'normal-a'])
+it('toggling only changes membership and priority stays in profile card order', () => {
+  let selected = new Set<string>()
+  selected = toggleBundleProfileSelection(selected, 'normal-b').selected
+  selected = toggleBundleProfileSelection(selected, 'normal-a').selected
+  expect([...selected]).toEqual(['normal-b', 'normal-a'])
+  expect(
+    selectedBundleMembers(items, selected).map((member) => member.uid),
+  ).toEqual(['normal-a', 'normal-b'])
 
-  const removed = toggleBundleProfileSelection(added.uids, 'normal-b')
-  expect(removed.uids).toEqual(['normal-a', 'op2p-sub-alpha'])
-
-  const readded = toggleBundleProfileSelection(removed.uids, 'normal-b')
-  expect(readded.uids).toEqual(['normal-a', 'op2p-sub-alpha', 'normal-b'])
+  selected = toggleBundleProfileSelection(selected, 'normal-a').selected
+  expect(
+    selectedBundleMembers(items, selected).map((member) => member.uid),
+  ).toEqual(['normal-b'])
+  selected = toggleBundleProfileSelection(selected, 'normal-a').selected
+  expect(
+    selectedBundleMembers(items, selected).map((member) => member.uid),
+  ).toEqual(['normal-a', 'normal-b'])
 })
 
 it('reports all only when every ordinary profile and one subscription are selected', () => {
@@ -159,76 +162,76 @@ it('reports all only when every ordinary profile and one subscription are select
   ).toBe('partial')
 })
 
-it('builds a draft in explicit priority order with at most one subscription', () => {
-  const members = selectedBundleMembers(items, [
+it('derives members in card order with at most one subscription and ignores unresolved uids', () => {
+  const selected = new Set([
+    'normal-a',
     'normal-b',
     'op2p-sub-beta',
     'op2p-sub-alpha',
-    'normal-a',
     'bundle-main',
     'missing-profile',
   ])
-  expect(members).toEqual([
-    { uid: 'normal-b', name: 'normal-b' },
-    { uid: 'op2p-sub-beta', name: 'op2p-sub-beta' },
+  expect(selectedBundleMembers(items, selected)).toEqual([
     { uid: 'normal-a', name: 'normal-a' },
+    { uid: 'op2p-sub-alpha', name: 'op2p-sub-alpha' },
+    { uid: 'normal-b', name: 'normal-b' },
   ])
 })
 
-it('initializes edit mode from view.members priority order', () => {
-  const viewMembers = [
-    viewMember('normal-b', 'B'),
-    viewMember('op2p-sub-alpha', 'Sub'),
-    viewMember('normal-a', 'A'),
-  ]
-  const order = initialBundleMemberOrder(viewMembers)
-  expect(order).toEqual(['normal-b', 'op2p-sub-alpha', 'normal-a'])
+it('follows dragged profile card order for selection and edit presets', () => {
+  const reordered: IProfileItem[] = [
+    items[2]!,
+    items[1]!,
+    items[0]!,
+    items[3]!,
+    items[4]!,
+  ] // normal-b, op2p-sub-alpha, normal-a, op2p-sub-beta, bundle-main
+  const toggled = new Set(['normal-a', 'normal-b', 'op2p-sub-alpha'])
   expect(
-    selectedBundleMembers(items, order).map((member) => member.uid),
+    selectedBundleMembers(reordered, toggled).map((member) => member.uid),
+  ).toEqual(['normal-b', 'op2p-sub-alpha', 'normal-a'])
+
+  const existingMembers = [
+    viewMember('normal-a'),
+    viewMember('op2p-sub-alpha'),
+    viewMember('normal-b'),
+  ]
+  const editPreset = new Set(existingMembers.map((member) => member.uid))
+  expect(
+    selectedBundleMembers(reordered, editPreset).map((member) => member.uid),
   ).toEqual(['normal-b', 'op2p-sub-alpha', 'normal-a'])
 })
 
-it('moves members up and down for the confirm order and ignores boundary moves', () => {
-  const order = ['normal-a', 'normal-b', 'op2p-sub-alpha']
-  expect(moveBundleMember(order, order, 2, -1)).toEqual([
-    'normal-a',
-    'op2p-sub-alpha',
-    'normal-b',
-  ])
-  expect(moveBundleMember(order, order, 0, 1)).toEqual([
-    'normal-b',
-    'normal-a',
-    'op2p-sub-alpha',
-  ])
-  expect(moveBundleMember(order, order, 0, -1)).toBe(order)
-  expect(moveBundleMember(order, order, 2, 1)).toBe(order)
-})
-
-it('keeps unresolved members in place while moving visible members', () => {
-  const order = ['missing-top', 'normal-b', 'missing-middle', 'normal-a']
-  const visibleUids = selectedBundleMembers(items, order).map(
-    (member) => member.uid,
+it('reports drag-reordered cards as moved in the overwrite diff', () => {
+  const current = [viewMember('normal-a'), viewMember('normal-b')]
+  const reorderedItems = [profile('normal-b'), profile('normal-a')]
+  const rows = diffMembers(
+    selectedBundleMembers(reorderedItems, new Set(['normal-a', 'normal-b'])),
+    current,
   )
-  expect(visibleUids).toEqual(['normal-b', 'normal-a'])
-  expect(moveBundleMember(order, visibleUids, 0, 1)).toEqual([
-    'missing-top',
-    'normal-a',
-    'missing-middle',
-    'normal-b',
+  expect(rows.map(({ member, status }) => [member.uid, status])).toEqual([
+    ['normal-b', 'moved'],
+    ['normal-a', 'moved'],
   ])
-  expect(moveBundleMember(order, visibleUids, 0, -1)).toBe(order)
 })
 
-it('submits the confirm dialog member order after reordering', () => {
-  const ordered = initialBundleMemberOrder([
-    viewMember('normal-a'),
-    viewMember('normal-b'),
-    viewMember('op2p-sub-alpha'),
-  ])
-  const moved = moveBundleMember(ordered, ordered, 2, -1)
+it('ignores unresolved selected uids while missing current members stay removed', () => {
+  const current = [viewMember('normal-a'), viewMember('missing-member')]
+  const draft = selectedBundleMembers(
+    items,
+    new Set(['normal-a', 'missing-member', 'normal-b']),
+  )
+  expect(draft.map((member) => member.uid)).toEqual(['normal-a', 'normal-b'])
   expect(
-    selectedBundleMembers(items, moved).map((member) => member.uid),
-  ).toEqual(['normal-a', 'op2p-sub-alpha', 'normal-b'])
+    diffMembers(draft, current).map(({ member, status }) => [
+      member.uid,
+      status,
+    ]),
+  ).toEqual([
+    ['normal-a', 'unchanged'],
+    ['normal-b', 'added'],
+    ['missing-member', 'removed'],
+  ])
 })
 
 it('keeps duplicate conflict rows distinct by reason and index', () => {
@@ -367,7 +370,5 @@ it('keeps all locale conflict keys aligned and removes primary copy', () => {
     expect(json.page.details.primary, locale).toBeUndefined()
     expect(json.components.primary, locale).toBeUndefined()
     expect(json.page.details.members.length, locale).toBeGreaterThan(0)
-    expect(json.page.actions.moveUp.length, locale).toBeGreaterThan(0)
-    expect(json.page.actions.moveDown.length, locale).toBeGreaterThan(0)
   }
 })

@@ -10,9 +10,7 @@
       "editMembers": "Üyeleri düzenle",
       "conflicts": "Çakışmalar",
       "refresh": "Paketi yenile",
-      "delete": "Paketi sil",
-      "moveUp": "{{name}} öğesini yukarı taşı",
-      "moveDown": "{{name}} öğesini aşağı taşı"
+      "delete": "Paketi sil"
     },
     "confirm": {
       "create": {

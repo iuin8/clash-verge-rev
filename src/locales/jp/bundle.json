@@ -10,9 +10,7 @@
       "editMembers": "メンバーを編集",
       "conflicts": "競合",
       "refresh": "バンドルを更新",
-      "delete": "バンドルを削除",
-      "moveUp": "{{name}} を上へ移動",
-      "moveDown": "{{name}} を下へ移動"
+      "delete": "バンドルを削除"
     },
     "confirm": {
       "create": {

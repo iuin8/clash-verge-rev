@@ -10,9 +10,7 @@
       "editMembers": "Изменить участников",
       "conflicts": "Конфликты",
       "refresh": "Обновить набор",
-      "delete": "Удалить набор",
-      "moveUp": "Переместить {{name}} вверх",
-      "moveDown": "Переместить {{name}} вниз"
+      "delete": "Удалить набор"
     },
     "confirm": {
       "create": {

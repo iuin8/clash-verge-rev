@@ -10,9 +10,7 @@
       "editMembers": "編輯成員",
       "conflicts": "衝突",
       "refresh": "重新整理組合",
-      "delete": "刪除組合",
-      "moveUp": "上移 {{name}}",
-      "moveDown": "下移 {{name}}"
+      "delete": "刪除組合"
     },
     "confirm": {
       "create": {

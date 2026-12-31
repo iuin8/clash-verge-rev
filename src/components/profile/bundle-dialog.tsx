@@ -1,6 +1,4 @@
 import {
-  ArrowDownwardRounded,
-  ArrowUpwardRounded,
   DeleteOutlineRounded,
   EditRounded,
   RefreshRounded,
@@ -15,7 +13,6 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
-  IconButton,
   List,
   ListItem,
   Typography,
@@ -37,48 +34,6 @@ import {
   diffMembers,
   numberedMembers,
 } from './use-profile-bundle'
-
-interface MemberOrderControlsProps {
-  index: number
-  count: number
-  name: string
-  busy: boolean
-  onMoveMember: (index: number, delta: -1 | 1) => void
-}
-
-function MemberOrderControls({
-  index,
-  count,
-  name,
-  busy,
-  onMoveMember,
-}: MemberOrderControlsProps) {
-  const { t } = useTranslation()
-  const upLabel = t('bundle.page.actions.moveUp', { name })
-  const downLabel = t('bundle.page.actions.moveDown', { name })
-  return (
-    <>
-      <IconButton
-        size="small"
-        aria-label={upLabel}
-        title={upLabel}
-        disabled={busy || index === 0}
-        onClick={() => onMoveMember(index, -1)}
-      >
-        <ArrowUpwardRounded fontSize="small" />
-      </IconButton>
-      <IconButton
-        size="small"
-        aria-label={downLabel}
-        title={downLabel}
-        disabled={busy || index === count - 1}
-        onClick={() => onMoveMember(index, 1)}
-      >
-        <ArrowDownwardRounded fontSize="small" />
-      </IconButton>
-    </>
-  )
-}
 
 interface DetailsProps {
   open: boolean
@@ -248,7 +203,6 @@ interface ConfirmProps {
   busy: boolean
   onCancel: () => void
   onConfirm: () => void
-  onMoveMember: (index: number, delta: -1 | 1) => void
 }
 
 const DIFF_LABEL_KEYS = {
@@ -273,7 +227,6 @@ export function BundleConfirmDialog({
   busy,
   onCancel,
   onConfirm,
-  onMoveMember,
 }: ConfirmProps) {
   const { t } = useTranslation()
 
@@ -310,15 +263,6 @@ export function BundleConfirmDialog({
                 >
                   {t(DIFF_LABEL_KEYS[status])}
                 </Typography>
-                {status !== 'removed' && (
-                  <MemberOrderControls
-                    index={index}
-                    count={members.length}
-                    name={member.name}
-                    busy={busy}
-                    onMoveMember={onMoveMember}
-                  />
-                )}
               </ListItem>
             ))}
           </List>
@@ -358,13 +302,6 @@ export function BundleConfirmDialog({
               >
                 {position}. {member.name}
               </Typography>
-              <MemberOrderControls
-                index={position - 1}
-                count={members.length}
-                name={member.name}
-                busy={busy}
-                onMoveMember={onMoveMember}
-              />
             </ListItem>
           ))}
         </List>
